@@ -1,6 +1,6 @@
-# Dashboard IUT
+# Amphi Buddy
 
-Ton tableau de bord d'étudiant, sur une seule page : emploi du temps ADE, cours et documents Moodle, devoirs à rendre, notes et derniers mails.
+**Amphi Buddy** est ton tableau de bord d'étudiant, sur une seule page : emploi du temps ADE, cours et documents Moodle, devoirs à rendre, notes et derniers mails.
 
 Établissement pris en charge pour l'instant : **Université Côte d'Azur · IUT Nice Côte d'Azur**. D'autres pourront s'ajouter : voir [Ajouter un établissement](#ajouter-un-établissement).
 
@@ -10,9 +10,17 @@ Tout tourne **sur ton ordinateur**. Rien n'est envoyé ailleurs que vers Moodle,
 
 ## Installer en 4 étapes (aucune connaissance en code nécessaire)
 
-### 1. Télécharger le dashboard
+### 1. Télécharger Amphi Buddy
 
-Sur la page GitHub du projet, clique sur le bouton vert **Code**, puis **Download ZIP**. Ouvre le fichier téléchargé et **extrais-le** (clic droit → « Extraire tout » sous Windows ; double-clic sur macOS) dans un dossier facile à retrouver, par exemple tes Documents.
+Le projet est sur GitHub : <https://github.com/kaysba/amphi-buddy>. Sur cette page, clique sur le bouton vert **Code**, puis **Download ZIP**. Ouvre le fichier téléchargé et **extrais-le** (clic droit → « Extraire tout » sous Windows ; double-clic sur macOS) dans un dossier facile à retrouver, par exemple tes Documents.
+
+Si tu connais git, tu peux plutôt cloner le dépôt :
+
+```bash
+git clone https://github.com/kaysba/amphi-buddy.git
+```
+
+L'ancienne adresse du projet (`https://github.com/kaysba/iut-dashboard`) redirige vers celle-ci : un clone ou un lien qui l'utilise encore continue de marcher.
 
 ### 2. Installer Python (si tu ne l'as pas déjà)
 
@@ -184,7 +192,7 @@ Un `MOODLE_URL` ou un `NOTES_URL` défini dans `config.py` l'emporte donc toujou
 
 #### Ajouter un établissement
 
-Tout ce qui est propre à un établissement (adresses, domaines, libellés, marque) est dans des fichiers JSON de `sources/profils/`, sans code, sur deux niveaux :
+Tout ce qui est propre à un établissement (adresses, domaines, libellés) est dans des fichiers JSON de `sources/profils/`, sans code, sur deux niveaux :
 
 - `sources/profils/<université>/universite.json` : ce que toute l'université partage ;
 - `sources/profils/<université>/<composante>.json` : une composante (IUT, faculté, école…), qui hérite de l'université.
@@ -196,8 +204,7 @@ L'identifiant d'une composante est `<université>-<fichier>` : `unica/iut.json` 
 | université | `id`, `nom`, `nom_court` | identifiant (= nom du dossier), nom affiché, nom dans les messages (« Connexion UniCA refusée ») |
 | université | `libelles` | « Compte UniCA », « Identifiant UniCA », exemple d'identifiant |
 | université | `services` | services communs : `connexion` (`cas`), `moodle` (`url`), `edt` (`ade` : `site` d'ADE et `domaine` accepté pour le lien d'export), `notes` (`scodoc-passerelle` : `url`), `mail` (`outlook` : `domaine` des adresses étudiantes) |
-| composante | `id`, `universite`, `nom` | identifiant, dossier de l'université, nom affiché dans la liste |
-| composante | `marque` | titre et sous-titre en haut de la barre latérale |
+| composante | `id`, `universite`, `nom` | identifiant, dossier de l'université, nom affiché dans la liste et sous « Amphi Buddy » en haut de la barre latérale |
 | composante | `services` (facultatif) | ce qu'elle ajoute (par exemple `notes` pour un IUT), remplace ou retire avec `null` (une faculté sans passerelle de notes : `"notes": null`) |
 
 Un service absent n'existe pas pour la composante. Chaque `type` doit être connu de `sources/etablissements.py` ; un nouveau type de service demande d'écrire son connecteur et de l'ajouter à `TYPES`. Les URL sont en `https://`. Le test `tests/test_etablissements.py` vérifie tous les profils (champs obligatoires, URL, identifiants, nommage des fichiers, héritage). L'assistant propose ensuite la composante dans sa première étape.

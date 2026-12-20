@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dashboard IUT — serveur local.
+"""Amphi Buddy — serveur local.
 
 Lancer :  double-clic sur lancer.bat (Windows), lancer.command (macOS) ou lancer.sh (Linux),
           ou  python3 dashboard.py
@@ -482,7 +482,7 @@ ROUTES = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "IUTDashboard"
+    server_version = "amphi-buddy"
 
     def log_message(self, fmt, *args):
         if "--verbose" in sys.argv:
@@ -657,7 +657,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/calendar; charset=utf-8")
         mode = "attachment" if q.get("download", [""])[0] == "1" else "inline"
-        self.send_header("Content-Disposition", f'{mode}; filename="iut-dashboard.ics"')
+        self.send_header("Content-Disposition", f'{mode}; filename="amphi-buddy.ics"')
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -752,7 +752,7 @@ def main():
                  f"  (Si c'est un autre programme : change le port dans Réglages > Avancé.)\n")
     PORT_ACTUEL[0] = port
     url = f"http://localhost:{port}/"
-    print(f"\n  Dashboard IUT {'(mode démo) ' if DEMO else ''}: {url}")
+    print(f"\n  Amphi Buddy {'(mode démo) ' if DEMO else ''}: {url}")
     print("  Laisse cette fenêtre ouverte pendant que tu utilises le dashboard. Ctrl+C pour arrêter.\n")
     if opt("OUVRIR_NAVIGATEUR") and "--no-browser" not in sys.argv:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()

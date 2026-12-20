@@ -1,5 +1,5 @@
 #!/bin/sh
-# Dashboard IUT : lance le serveur local et ouvre le navigateur sur l'assistant.
+# Amphi Buddy : lance le serveur local et ouvre le navigateur sur l'assistant.
 cd "$(dirname "$0")" || exit 1
 
 for p in python3 python; do

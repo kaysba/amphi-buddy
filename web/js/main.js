@@ -1,4 +1,4 @@
-/* Dashboard IUT : point d'entrée. Démarrage, rafraîchissement chaque minute, écoute des événements.
+/* Amphi Buddy : point d'entrée. Démarrage, rafraîchissement chaque minute, écoute des événements.
    Modules ES natifs, aucune dépendance. */
 import { assignments, logout, mailsData, refreshMe, setForceNext, setStatus, store } from "./core/api.js";
 import { $, main } from "./core/dom.js";

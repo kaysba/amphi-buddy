@@ -1,5 +1,6 @@
 @echo off
-rem Dashboard IUT : double-clic pour lancer. Laisse cette fenetre ouverte pendant l'utilisation.
+rem Amphi Buddy : double-clic pour lancer. Laisse cette fenetre ouverte pendant l'utilisation.
+title Amphi Buddy
 cd /d "%~dp0"
 where py >nul 2>nul
 if %errorlevel%==0 (

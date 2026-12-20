@@ -142,7 +142,7 @@ export async function viewSettings() {
   $("#cal-download").addEventListener("click", async () => {
     try {
       const lien = await calLink();
-      const a = Object.assign(document.createElement("a"), { href: `${lien}&download=1`, download: "iut-dashboard.ics" });
+      const a = Object.assign(document.createElement("a"), { href: `${lien}&download=1`, download: "amphi-buddy.ics" });
       document.body.appendChild(a);
       a.click();
       a.remove();

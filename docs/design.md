@@ -1,4 +1,4 @@
-# Système de design du dashboard IUT : « Aurora calme »
+# Système de design d'Amphi Buddy : « Aurora calme »
 
 Les valeurs vivent dans `web/css/tokens.css`. Maquette de référence : `docs/maquettes/c.html`. Captures en mode démo uniquement.
 
@@ -104,7 +104,7 @@ Chiffres tabulaires seulement sur les entiers (jour des rendus, compteurs du men
 - À partir de 1200 px : le rail touche le bord droit, sur toute la hauteur. La largeur de lecture s'applique dans la colonne de contenu.
 - Sous 1200 px : les Notes passent en haut du contenu, sous « Bonjour », les UE sur deux colonnes.
 - Sous 760 px : menu en barre du bas ; la frise devient une liste.
-- Assistant (colonne de 560 px, sur l'aurora) : 4 étapes, Établissement, Compte, Emploi du temps, Mails. Les libellés (marque, « Compte UniCA », « Identifiant UniCA ») viennent du profil d'établissement, jamais du code. Sous 760 px, seule l'étape courante garde son libellé.
+- Assistant (colonne de 560 px, sur l'aurora) : 4 étapes, Établissement, Compte, Emploi du temps, Mails. La marque est « Amphi Buddy », avec dessous le nom de la composante du profil d'établissement (« IUT Nice Côte d'Azur »). Les libellés (« Compte UniCA », « Identifiant UniCA ») viennent aussi du profil, jamais du code. Sous 760 px, seule l'étape courante garde son libellé.
 - Choix de l'établissement : deux listes natives, Université puis Composante (la seconde suit la première), au style des champs du formulaire. Dessous, une ligne discrète liste les services de la composante choisie (« Moodle · Emploi du temps · Notes · Mails »). Pied du panneau : « Continuer ».
 - Page Notes : toute la largeur du contenu ; les UE (ou les matières) se rangent en colonnes d'au moins 520 px (une à 1280 px, deux à 1440 et 1920, quatre à 2560), le résumé et le simulateur restent au-dessus sur toute la largeur.
 

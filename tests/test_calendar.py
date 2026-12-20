@@ -231,6 +231,22 @@ class RouteTest(unittest.TestCase):
         self.assertIn("attachment", h["Content-Disposition"])
         self.assertIn(".ics", h["Content-Disposition"])
 
+    def test_fichier_amphi_buddy_ics_mais_uid_inchanges(self):
+        lien = self.cle()
+        _, h, _ = self.req("GET", lien + "&download=1")
+        self.assertEqual(h["Content-Disposition"], 'attachment; filename="amphi-buddy.ics"')
+        st, h, raw = self.req("GET", lien)
+        self.assertEqual(h["Content-Disposition"], 'inline; filename="amphi-buddy.ics"')
+        self.assertTrue(h["Server"].startswith("amphi-buddy"))
+        uids = [prop(ev, "UID") for ev in vevents(raw.decode("utf-8"))]
+        self.assertTrue(uids)
+        for u in uids:   # l'ancien nom reste dans les UID : sinon tous les événements seraient en double chez les abonnés
+            self.assertTrue(u.endswith("@iut-dashboard"), u)
+        self.assertEqual(calendrier.DOMAINE_UID, "iut-dashboard")
+        with open(os.path.join(ROOT, "web", "js", "views", "reglages.js"), encoding="utf-8") as f:
+            self.assertIn('download: "amphi-buddy.ics"', f.read())     # nom du fichier enregistré par le bouton
+
+
     def test_cle_stable_puis_nouvelle_cle_revoque_l_ancienne(self):
         ancien = self.cle()
         self.assertEqual(self.cle(), ancien)                    # créée une seule fois
@@ -250,6 +266,29 @@ class RouteTest(unittest.TestCase):
     def test_creation_de_cle_demande_une_session(self):
         with mock.patch.object(self.d, "logged_in", return_value=False):
             self.assertEqual(self.req("POST", "/api/calendar/key", {})[0], 401)
+
+
+class NomDeLApplicationTest(unittest.TestCase):
+    """L'application s'appelle Amphi Buddy : l'ancien nom ne reste que là où il est voulu."""
+    ANCIEN = re.compile(r"Dashboard IUT|Tableau de bord IUT|IUTDashboard|iut-dashboard", re.I)
+    IGNORES = {".git", ".cache", ".claude", "__pycache__", "maquettes", "captures", "fixtures"}
+    EXTENSIONS = (".py", ".js", ".html", ".css", ".md", ".bat", ".sh", ".command", ".json", ".txt")
+    # Voulu : DOMAINE_UID (UID des événements déjà abonnés) et les tests qui le vérifient.
+    AUTORISES = {"sources/calendrier.py", "tests/test_calendar.py"}
+
+    def test_plus_d_ancien_nom(self):
+        for d, dossiers, noms in os.walk(ROOT):
+            dossiers[:] = [x for x in dossiers if x not in self.IGNORES]
+            for nom in noms:
+                chemin = os.path.relpath(os.path.join(d, nom), ROOT).replace(os.sep, "/")
+                if not nom.endswith(self.EXTENSIONS) or chemin in self.AUTORISES:
+                    continue
+                with open(os.path.join(d, nom), encoding="utf-8") as f:
+                    for n, ligne in enumerate(f, 1):
+                        if self.ANCIEN.search(ligne):
+                            # Seule exception : l'ancienne adresse GitHub, citée dans le README (elle redirige).
+                            self.assertTrue(chemin == "README.md" and "github.com/kaysba/iut-dashboard" in ligne,
+                                            f"{chemin}:{n} : {ligne.strip()[:80]}")
 
 
 if __name__ == "__main__":
