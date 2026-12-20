@@ -1,8 +1,9 @@
 /* Assistant de premier lancement ; showAuth choisit entre l'assistant et l'écran de connexion. */
-import { refreshMe, saveSettings } from "../core/api.js";
+import { listEtablissements, refreshMe, saveSettings } from "../core/api.js";
 import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { emit } from "../core/events.js";
+import { choisir, profil } from "../core/etablissement.js";
 import { state } from "../core/state.js";
 import { bindMailConnect, mailConnect } from "../components/mail.js";
 import { adeForm, bindAdeForm } from "../features/ade/form.js";
@@ -14,24 +15,52 @@ export function showAuth(message) {
 }
 
 const wizard = { step: 1 };
-const WIZ_STEPS = ["Compte UniCA", "Emploi du temps", "Mails"];
+const wizSteps = () => ["Établissement", profil().libelles.compte, "Emploi du temps", "Mails"];
+const SERVICES = { moodle: "Moodle", edt: "Emploi du temps", notes: "Notes", mail: "Mails" };
 
 function stepsBar(n) {
-  return `<ol class="steps" aria-label="Étapes">${WIZ_STEPS.map((label, i) => {
+  return `<ol class="steps" aria-label="Étapes">${wizSteps().map((label, i) => {
     const st = i + 1 < n ? "done" : i + 1 === n ? "current" : "";
     return `<li class="${st}"${st === "current" ? ' aria-current="step"' : ""}><b>${i + 1 < n ? icon("check") : i + 1}</b><span>${label}</span></li>`;
   }).join("")}</ol>`;
 }
 
-export function showSetup() {
+// Étape 1 : l'établissement. Le choix reste dans le navigateur ; le serveur ne l'enregistre qu'une fois la connexion réussie.
+async function stepEtablissement(wrap) {
+  const liste = await listEtablissements();
+  const actif = profil();
+  main.innerHTML = wrap(`<form id="etab" class="wiz-body">
+    <h1>Ton établissement</h1>
+    <p class="lead">Choisis où tu étudies : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails.</p>
+    <fieldset class="choices"><legend class="sr">Établissement</legend>
+      ${liste.map((p) => `<label class="choice"><input type="radio" name="etab" value="${esc(p.id)}"${p.id === actif.id ? " checked" : ""}>
+        <span class="choice-card"><span class="choice-text"><b>${esc(p.nom)}</b>
+          <small>${Object.keys(SERVICES).filter((k) => p.services[k]).map((k) => SERVICES[k]).join(" · ")}</small></span>
+          <span class="choice-mark" aria-hidden="true">${icon("check")}</span></span></label>`).join("")}
+    </fieldset>
+    <p class="hint">D'autres établissements arriveront plus tard.</p>
+    <div class="wiz-foot"><span></span><button class="btn primary" type="submit">Continuer</button></div>
+  </form>`);
+  const f = $("#etab");
+  $("input:checked", f).focus();
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    choisir(liste.find((p) => p.id === f.etab.value));
+    wizard.step = 2;
+    showSetup();
+  });
+}
+
+export async function showSetup() {
   document.body.classList.add("locked");
   const n = wizard.step;
   const me = state.me;
-  const wrap = (inner) => `<div class="panel wizard">${brandHTML}${stepsBar(n)}${inner}</div>`;
-  if (n === 1) {
+  const wrap = (inner) => `<div class="panel wizard">${brandHTML()}${stepsBar(n)}${inner}</div>`;
+  if (n === 1) return stepEtablissement(wrap);
+  if (n === 2) {
     main.innerHTML = wrap(`<form id="login" autocomplete="off" class="wiz-body">
       <h1>Bienvenue</h1>
-      <p class="lead">Trois étapes pour régler ton tableau de bord. Seule la première est obligatoire.</p>
+      <p class="lead">Quelques étapes pour régler ton tableau de bord. Seule la connexion est obligatoire.</p>
       <div class="msg" role="alert"></div>
       ${accountFields(me)}
       <p class="hint">Ton prénom et ton adresse mail sont lus dans ton profil Moodle : rien d'autre à remplir.</p>
@@ -40,10 +69,10 @@ export function showSetup() {
     </form>`);
     const f = $("#login");
     (f.login.value ? f.password : f.login).focus();
-    bindAccount(f, "Continuer", () => { wizard.step = 2; showSetup(); });
+    bindAccount(f, "Continuer", () => { wizard.step = 3; showSetup(); }, () => ({ etablissement: profil().id }));
     return;
   }
-  if (n === 2) {
+  if (n === 3) {
     main.innerHTML = wrap(`<div class="wiz-body">
       <h1>Ton emploi du temps</h1>
       <p class="lead">${me.prenom ? `Bonjour ${esc(me.prenom)} ! ` : ""}Le dashboard lit ton emploi du temps dans ADE grâce à ton lien d'export personnel.</p>
@@ -52,8 +81,8 @@ export function showSetup() {
         <button class="btn primary" type="button" id="wiz-next" hidden>Continuer</button></div>
     </div>`);
     bindAdeForm(main, () => { $("#wiz-next").hidden = false; $("#wiz-skip").hidden = true; $("#wiz-next").focus(); });
-    $("#wiz-skip").addEventListener("click", () => { wizard.step = 3; showSetup(); });
-    $("#wiz-next").addEventListener("click", () => { wizard.step = 3; showSetup(); });
+    $("#wiz-skip").addEventListener("click", () => { wizard.step = 4; showSetup(); });
+    $("#wiz-next").addEventListener("click", () => { wizard.step = 4; showSetup(); });
     $("#ade-url").focus();
     return;
   }
@@ -90,6 +119,7 @@ export function showSetup() {
 
 async function finishSetup() {
   wizard.step = 1;
+  choisir(null);   // l'établissement est enregistré : /api/me le donne désormais
   await refreshMe();
   if (location.hash && location.hash !== "#/") location.hash = "#/";
   emit("logged-in");

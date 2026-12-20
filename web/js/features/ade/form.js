@@ -3,9 +3,10 @@ import { dropStore, postJSON, refreshMe } from "../../core/api.js";
 import { $ } from "../../core/dom.js";
 import { icon } from "../../core/icons.js";
 import { emit } from "../../core/events.js";
+import { profil } from "../../core/etablissement.js";
 
-const ADE_SITE = "https://edtweb.univ-cotedazur.fr";
 export function adeForm() {
+  const site = ((profil() || {}).services.edt || {}).site || "";   // adresse d'ADE de l'établissement
   return `<div class="ade-form">
     <ol class="ade-steps">
       <li>Ouvre ADE avec le bouton ci-dessous et affiche ton emploi du temps.</li>
@@ -13,11 +14,11 @@ export function adeForm() {
       <li>Choisis une période quelconque, puis clique sur <b>Générer URL</b>.</li>
       <li>Copie l'adresse obtenue (elle contient <code>anonymous_cal.jsp</code>) et colle-la ci-dessous.</li>
     </ol>
-    <a class="btn" href="${ADE_SITE}" target="_blank" rel="noopener">${icon("external")}Ouvrir ADE</a>
+    <a class="btn" href="${site}" target="_blank" rel="noopener">${icon("external")}Ouvrir ADE</a>
     <form class="ade-input" novalidate>
       <label class="sr" for="ade-url">Lien d'export ADE</label>
       <input id="ade-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-        placeholder="https://edtweb.univ-cotedazur.fr/…/anonymous_cal.jsp?data=…">
+        placeholder="${site}/…/anonymous_cal.jsp?data=…">
       <button class="btn primary" type="submit">Vérifier</button>
     </form>
     <p class="check" role="status" aria-live="polite"></p>

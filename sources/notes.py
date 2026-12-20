@@ -7,7 +7,7 @@ import urllib.parse
 
 from .common import Session, SourceError
 from .sso import cas_login
-from .settings import opt
+from .settings import opt, refus_connexion
 
 LOGIN_REQUIRED = "NOTES_LOGIN_REQUIRED"
 NOT_PUBLISHED = "Le relevé de notes de ce semestre n'est pas publié."
@@ -49,7 +49,7 @@ class Notes:
         try:
             url, _ = cas_login(self.session, start, login, self._password,
                                lambda u: (urllib.parse.urlsplit(u).hostname or "") == host,
-                               refused="Connexion UniCA refusée : vérifie ton identifiant et ton mot de passe.")
+                               refused=refus_connexion())
         except OSError as e:
             raise SourceError(f"Passerelle de notes injoignable : {e}")
         if (urllib.parse.urlsplit(url).hostname or "") != host:

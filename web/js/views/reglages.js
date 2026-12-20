@@ -20,11 +20,17 @@ export async function viewSettings() {
   const me = state.me;
   const s = me.settings || {};
   const matieres = me.matieres || [];
+  const etab = me.etablissement;
+  const mailDomaine = (etab.services.mail || {}).domaine;
+  // Changer d'établissement = tout effacer puis refaire l'assistant : sans assistant (config.py), cela n'aurait aucun sens.
+  const peutChanger = me.autresEtablissements && !s.configPy;
   main.innerHTML = `<header class="head"><div><h1>Réglages</h1>
       <p>Enregistrés sur cet ordinateur, dès que tu changes quelque chose.</p></div></header>
     <div class="settings">
     <section class="panel set-sec" aria-labelledby="set-account"><h2 id="set-account">Compte</h2>
-      <div class="set-row"><span class="set-label">Identifiant UniCA</span><span class="set-val"><b>${esc(me.login || "–")}</b></span></div>
+      <div class="set-row"><span class="set-label">Établissement</span><span class="set-val"><b>${esc(etab.nom)}</b>${originNote(s, "ETABLISSEMENT")}
+        ${peutChanger ? '<button class="btn" type="button" id="set-etab">Changer…</button>' : ""}</span></div>
+      <div class="set-row"><span class="set-label">${esc(etab.libelles.identifiant)}</span><span class="set-val"><b>${esc(me.login || "–")}</b></span></div>
       <div class="set-row"><span class="set-label">Prénom</span><span class="set-val"><b>${esc(me.prenom || "–")}</b><span class="from">lu dans Moodle</span></span></div>
       <div class="set-row"><span></span><span class="set-val"><button class="btn" type="button" id="set-logout">Se déconnecter</button></span></div>
     </section>
@@ -55,7 +61,7 @@ export async function viewSettings() {
     <section class="panel set-sec" aria-labelledby="set-mail"><h2 id="set-mail">Mails</h2>
       <div class="set-row"><label class="set-label" for="set-mail-input">Adresse</label>
         <span class="set-val"><input class="inp" id="set-mail-input" type="email" spellcheck="false" autocomplete="email"
-          value="${esc(s.mail || "")}" placeholder="${esc(s.mailSuggestion || "prenom.nom@etu.unice.fr")}">${originNote(s, "MAIL_ADRESSE")}</span></div>
+          value="${esc(s.mail || "")}" placeholder="${esc(s.mailSuggestion || (mailDomaine ? `prenom.nom@${mailDomaine}` : ""))}">${originNote(s, "MAIL_ADRESSE")}</span></div>
       <div class="set-row"><span class="set-label">Outlook</span>
         <span class="set-val"><span class="state"><i class="dot ${s.outlook ? "ok" : ""}"></i>${s.outlook ? "Connecté" : "Non connecté"}</span>
         <button class="btn" type="button" id="mail-toggle">${s.outlook ? "Déconnecter" : "Connecter"}</button></span></div>
@@ -98,6 +104,22 @@ export async function viewSettings() {
 
   const fail = (e) => toast(e.message);
   $("#set-logout")?.addEventListener("click", logout);
+
+  // Efface tout (session, jetons, réglages, y compris l'établissement) puis recharge : l'assistant repart de l'étape 1.
+  const effacerTout = async (modale) => {
+    if (!await confirmModal(modale)) return;
+    try {
+      await postJSON("/api/reset", { confirm: true });
+      try { localStorage.clear(); sessionStorage.clear(); } catch { /* sans stockage */ }
+      location.hash = "";
+      location.reload();
+    } catch (e) { fail(e); }
+  };
+  $("#set-etab")?.addEventListener("click", () => effacerTout({
+    title: "Changer d'établissement ?",
+    text: "Ta session, ton lien d'emploi du temps et tous tes réglages seront effacés de cet ordinateur : ils ne vaudraient plus rien dans un autre établissement. L'assistant se relancera pour que tu en choisisses un autre.",
+    ok: "Changer d'établissement",
+  }));
 
   // Emploi du temps
   $("#ade-change").addEventListener("click", (ev) => {
@@ -215,18 +237,9 @@ export async function viewSettings() {
   });
 
   // Tout effacer
-  $("#wipe").addEventListener("click", async () => {
-    const ok = await confirmModal({
-      title: "Tout effacer de cet ordinateur ?",
-      text: "Session, jetons Moodle et Outlook, lien ADE, couleurs et autres réglages seront supprimés. Il faudra refaire l'assistant.",
-      ok: "Tout effacer",
-    });
-    if (!ok) return;
-    try {
-      await postJSON("/api/reset", { confirm: true });
-      try { localStorage.clear(); sessionStorage.clear(); } catch { /* sans stockage */ }
-      location.hash = "";
-      location.reload();
-    } catch (e) { fail(e); }
-  });
+  $("#wipe").addEventListener("click", () => effacerTout({
+    title: "Tout effacer de cet ordinateur ?",
+    text: "Session, jetons Moodle et Outlook, lien ADE, couleurs et autres réglages seront supprimés. Il faudra refaire l'assistant.",
+    ok: "Tout effacer",
+  }));
 }

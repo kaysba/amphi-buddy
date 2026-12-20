@@ -104,6 +104,8 @@ Chiffres tabulaires seulement sur les entiers (jour des rendus, compteurs du men
 - À partir de 1200 px : le rail touche le bord droit, sur toute la hauteur. La largeur de lecture s'applique dans la colonne de contenu.
 - Sous 1200 px : les Notes passent en haut du contenu, sous « Bonjour », les UE sur deux colonnes.
 - Sous 760 px : menu en barre du bas ; la frise devient une liste.
+- Assistant (colonne de 560 px, sur l'aurora) : 4 étapes, Établissement, Compte, Emploi du temps, Mails. Les libellés (marque, « Compte UniCA », « Identifiant UniCA ») viennent du profil d'établissement, jamais du code. Sous 760 px, seule l'étape courante garde son libellé.
+- Choix de l'établissement : une carte par profil, avec une radio native (invisible mais atteignable au clavier). Carte choisie : bordure `--blue`, fond `--blue-tint`, pastille pleine avec coche. Pied du panneau : « Continuer ».
 - Page Notes : toute la largeur du contenu ; les UE (ou les matières) se rangent en colonnes d'au moins 520 px (une à 1280 px, deux à 1440 et 1920, quatre à 2560), le résumé et le simulateur restent au-dessus sur toute la largeur.
 
 ## Icônes

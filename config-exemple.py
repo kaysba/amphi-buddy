@@ -11,9 +11,15 @@
 #  config.py est dans .gitignore : ne le pousse jamais sur Git.
 # ─────────────────────────────────────────────────────────────
 
-# ── Moodle ───────────────────────────────────────────────────
-MOODLE_URL = "https://lms.univ-cotedazur.fr/2026"
+# ── Établissement ────────────────────────────────────────────
+# L'établissement se choisit dans l'assistant du premier lancement. Ses adresses (Moodle, notes), son
+# domaine ADE et ses libellés viennent d'un profil de sources/profils/. Les deux lignes qui suivent
+# remplacent l'adresse du profil si tu les écris dans config.py ; ici elles restent en commentaire.
+# ETABLISSEMENT = "unica-iut"
+# MOODLE_URL = "https://moodle.exemple.fr"
+# NOTES_URL = "https://notes.exemple.fr"
 
+# ── Moodle ───────────────────────────────────────────────────
 # Plan B si la connexion automatique échoue (double authentification, etc.) :
 # colle ici ton jeton « Moodle mobile web service ».
 # Voir le README, section « Jeton Moodle manuel ».
@@ -34,8 +40,7 @@ MS_TENANT = "organizations"
 # Adresse de retour acceptée par Microsoft pour cette application (ne pas changer).
 MS_REDIRECT_URI = "https://localhost"
 
-# ── Notes (Passerelle ScoDoc de l'IUT) ───────────────────────
-NOTES_URL = "https://iut-notes.unice.fr"
+# ── Notes (passerelle ScoDoc de l'IUT) ───────────────────────
 # Type de relevé PDF demandé à la passerelle (paramètre « type » de services/bulletin_PDF.php).
 NOTES_PDF_TYPE = "short"
 

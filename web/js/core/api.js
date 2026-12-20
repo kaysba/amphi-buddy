@@ -80,6 +80,8 @@ export async function postJSON(path, body) {
   return data;
 }
 export const refreshMe = async () => { state.me = await fetch("/api/me").then((x) => x.json()); return state.me; };
+// Établissements proposés par l'assistant (route publique, utilisable avant la connexion).
+export const listEtablissements = () => fetch("/api/etablissements").then((r) => r.json()).then((d) => d.etablissements);
 export const dropStore = (...prefixes) => Object.keys(store).forEach((k) => { if (prefixes.some((p) => k.startsWith(p))) delete store[k]; });
 
 // Enregistre tout de suite (POST /api/settings) ; le serveur valide et vide le cache concerné.

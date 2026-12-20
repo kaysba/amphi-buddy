@@ -11,10 +11,10 @@
 .wizard .msg:empty { display: none; }
 .wizard code { font-size: var(--fs-sm); background: var(--line-2); padding: 1px 6px; border-radius: var(--r-sm); overflow-wrap: anywhere; }
 
-.wizard.panel { border: 0; max-width: 520px; margin: 0 auto; padding: 8vh 0 var(--s8); }
+.wizard.panel { border: 0; max-width: 560px; margin: 0 auto; padding: 8vh 0 var(--s8); }
 .wizard .brand { padding: 0 0 20px; }
 .steps { list-style: none; display: flex; gap: var(--s2); margin: 0 0 24px; padding: 0; counter-reset: none; }
-.steps li { flex: 1; display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 2px solid var(--line); color: var(--muted); font-size: var(--fs-sm); font-weight: 500; min-width: 0; }
+.steps li { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 2px solid var(--line); color: var(--muted); font-size: var(--fs-sm); font-weight: 500; min-width: 0; }
 .steps li b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--select); color: var(--ink-2); font-size: var(--fs-xs); }
 .steps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steps li.current { border-color: var(--blue); color: var(--ink); }
@@ -26,6 +26,18 @@
 .wiz-body .lead { margin: 0 0 20px; color: var(--ink-2); }
 .wiz-body .hint { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--muted); }
 .wiz-body .note { margin: 16px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+/* Choix de l'établissement : cartes à radio native (la radio reste atteignable au clavier, mais invisible) */
+.choices { border: 0; margin: 0 0 var(--s3); padding: 0; min-width: 0; }
+.wizard .choice { position: relative; margin: 0 0 var(--s2); cursor: pointer; }
+.wizard .choice input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; padding: 0; }
+.choice-card { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--field); border-radius: var(--r-sm); background: var(--surface); }
+.choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.choice-text b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.choice-text small { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.choice-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--field); color: transparent; }
+.choice input:checked + .choice-card { border-color: var(--blue); background: var(--blue-tint); }
+.choice input:checked + .choice-card .choice-mark { border-color: var(--blue); background: var(--blue); color: var(--on-accent); }
+.choice input:focus-visible + .choice-card { outline: 2px solid var(--blue); outline-offset: 2px; }
 .wiz-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .wiz-foot .btn.primary { padding: 9px 20px; }
 .wiz-foot .btn.ghost { color: var(--muted); }

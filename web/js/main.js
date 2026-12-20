@@ -3,6 +3,7 @@
 import { assignments, logout, mailsData, refreshMe, setForceNext, setStatus, store } from "./core/api.js";
 import { $, main } from "./core/dom.js";
 import { on } from "./core/events.js";
+import { marqueHTML } from "./core/etablissement.js";
 import { hydrateIcons } from "./core/icons.js";
 import { state } from "./core/state.js";
 import { initTheme, syncTheme } from "./core/theme.js";
@@ -34,6 +35,7 @@ function badges() {
 
 function start() {
   document.body.classList.remove("locked");
+  $("#brand-name").innerHTML = marqueHTML();   // la marque vient du profil d'établissement (changé par l'assistant)
   Object.keys(store).forEach((k) => delete store[k]);
   setStatus("moodle", "idle");
   if (!state.me.sources.mail) setStatus("mail", "off");
@@ -84,6 +86,7 @@ $("#logout").addEventListener("click", logout);
 
 (async function init() {
   await refreshMe();
+  $("#brand-name").innerHTML = marqueHTML();
   syncTheme();
   if (state.me.demo && !state.me.setup && state.me.loggedIn) $("#logout").hidden = true;
   if (!state.me.loggedIn) return showAuth();
