@@ -2,9 +2,10 @@
 import { errorBox, planning, skel } from "../core/api.js";
 import { addDays, cap, fDayMonth, fWeekday, hm, longDay, monday, sameDay, startOfDay } from "../core/dates.js";
 import { $, esc, main } from "../core/dom.js";
+import { creneauAttrs } from "../core/creneaux.js";
 import { icon } from "../core/icons.js";
 import { subjStyle, subjectOf } from "../core/subjects.js";
-import { evMeta, slots, strip } from "../components/strip.js";
+import { slots, strip } from "../components/strip.js";
 
 const plan = { mode: "week", anchor: startOfDay(new Date()) };
 
@@ -71,8 +72,8 @@ function weekGrid(days) {
   const cols = days.map(({ d, list }) => {
     const evs = list.map((e) => {
       const h = Math.max(top(e.e) - top(e.s) - 3, 22);
-      return `<div class="wev subj${e.e < now ? " past" : ""}" style="${subjStyle(subjectOf(e.title))};top:${top(e.s) + 1}px;height:${h}px" title="${esc(`${e.title}\n${hm(e.s)} – ${hm(e.e)}\n${evMeta(e)}`)}">
-        <span class="ti">${esc(e.title)}</span><span class="me">${hm(e.s)} – ${hm(e.e)}</span>${h > 62 ? `<span class="me">${esc(e.room)}</span>` : ""}${h > 76 && e.teacher ? `<span class="me">${esc(e.teacher)}</span>` : ""}</div>`;
+      return `<button ${creneauAttrs(e)} class="wev subj${e.e < now ? " past" : ""}" style="${subjStyle(subjectOf(e.title))};top:${top(e.s) + 1}px;height:${h}px">
+        <span class="ti">${esc(e.title)}</span><span class="me">${hm(e.s)} – ${hm(e.e)}</span>${h > 62 ? `<span class="me">${esc(e.room)}</span>` : ""}${h > 76 && e.teacher ? `<span class="me">${esc(e.teacher)}</span>` : ""}</button>`;
     }).join("");
     const line = sameDay(d, now) && now.getHours() >= from && now.getHours() < to ? `<div class="now-line" style="top:${top(now)}px"></div>` : "";
     return `<div class="dcol${sameDay(d, now) ? " today" : ""}" style="height:${height}px">${evs}${line}</div>`;

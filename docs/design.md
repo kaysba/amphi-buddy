@@ -68,6 +68,12 @@ Chaque valeur existe en hex (repli calculé) puis en `oklch()` dans un `@support
 - Sans `backdrop-filter` (`@supports not`) ou avec `prefers-reduced-transparency: reduce` : même teinte mélangée au fond, opaque, sans flou.
 - Un seul niveau de flou à l'écran (une seule valeur, jamais imbriquée) : au plus 17 blocs sur la semaine de démo, 4 sur l'accueil.
 
+### Bulle de détail d'un créneau
+- Chaque créneau (grille, frise, liste) est un vrai bouton. Un clic ouvre une bulle : titre, type, jour et horaire, salle, enseignant, groupes (les champs vides sont omis) et le lien « Ressources du cours » (plus « Annales » pour un examen).
+- Ordinateur : bulle de 320 px ancrée au créneau (dessous, sinon dessus, à droite, à gauche), toujours dans la fenêtre, sans voile ni blocage du défilement. Téléphone : feuille en bas d'écran dans la modale commune, plus facile à atteindre du pouce que la bulle.
+- Elle s'ouvre sans attendre Moodle : le lien arrive ensuite, ou une mention discrète le remplace (pas de cours, cours sans document, Moodle indisponible). Jamais de lien vers une vue vide.
+- Échap, clic dehors ou « Fermer » la ferment et le focus revient au créneau.
+
 ## Typographie
 
 Schibsted Grotesk (locale). Six tailles, trois graisses (400, 500, 600).

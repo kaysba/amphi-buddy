@@ -75,7 +75,7 @@
 }
 .strip-ev.now { outline: 2px solid var(--orange-ink); outline-offset: 1px; }
 /* « Maintenant » : seul orange de la frise */
-.now-line { position: absolute; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; background: var(--orange-ink); z-index: 2; }
+.now-line { position: absolute; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; background: var(--orange-ink); z-index: 2; pointer-events: none; }   /* les créneaux dessous restent cliquables */
 .now-line::before { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--orange-ink); }
 .now-line span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: var(--s1); font-size: var(--fs-xs); font-weight: 600; color: var(--orange-ink); white-space: nowrap; }
 .hours { position: relative; height: 32px; font-size: var(--fs-xs); color: var(--muted); }
@@ -196,6 +196,37 @@ body.modal-open { overflow: hidden; }
 .modal-head p b { color: var(--ink); }
 .modal-body { padding: var(--s4) var(--s6) var(--s6); overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; color: var(--ink-2); }
 .modal-foot { display: flex; justify-content: flex-end; gap: var(--s3); flex-wrap: wrap; padding: var(--s3) var(--s6) var(--s4); border-top: 1px solid var(--line); }
+
+/* ── Créneaux cliquables et bulle de détail ─────────────────
+   Les créneaux (frise, grille, liste) sont de vrais boutons : on retire leur habillage de bouton, le reste vient des règles de la frise, de la grille et de la liste ci-dessus et de planning.css. */
+button.strip-ev, button.wev, button.slot { margin: 0; font: inherit; text-align: left; cursor: pointer; }
+button.strip-ev, button.wev { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+button.strip-ev { height: calc(100% - 2 * var(--s2)); }
+button.wev { width: calc(100% - 6px); }
+button.strip-ev:hover, button.wev:hover { border-color: color-mix(in srgb, var(--sc, var(--muted)) 65%, transparent); }
+button.slot { width: 100%; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+button.slot .ti, button.slot .me { display: block; }
+button.slot:hover .ti { color: var(--blue); }
+
+/* Ordinateur : bulle ancrée au créneau (placée par components/bulle.js), sans voile ni blocage du défilement */
+.bulle-pop { position: fixed; z-index: 45; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); animation: fade-in 120ms ease-out; }
+.bulle-pop:focus { outline: none; }
+.bulle-corps { padding: var(--s4) var(--s4) var(--s4) var(--s6); border-left: 4px solid var(--sc); }
+.bulle-tete { display: flex; align-items: flex-start; gap: var(--s2); }
+.bulle-tete h2 { flex: 1; min-width: 0; margin: var(--s1) 0 0; font-size: var(--fs-lg); font-weight: 500; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere; }
+.bulle-quand { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin: var(--s2) 0 var(--s4); color: var(--ink-2); font-size: var(--fs-sm); }
+.bulle-infos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s4); margin: 0 0 var(--s4); font-size: var(--fs-sm); }
+.bulle-infos dt { color: var(--muted); }
+.bulle-infos dd { margin: 0; overflow-wrap: anywhere; }
+.bulle-cours { padding-top: var(--s3); border-top: 1px solid var(--line); }
+.bulle-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.bulle-liens { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* Téléphone : feuille en bas d'écran, dans la modale commune */
+.modal.bulle-feuille { width: 100%; max-height: 80vh; overflow: auto; border-radius: var(--r-lg) var(--r-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); animation: feuille-in 180ms ease-out; }
+.modal.bulle-feuille:focus { outline: none; }
+.modal-back:has(.bulle-feuille) { padding: 0; align-items: end; }
+@keyframes feuille-in { from { opacity: 0; transform: translateY(24px); } }
 
 @media (max-width: 759px) {
   .strip, .hours { display: none; }
