@@ -7,6 +7,7 @@ import { marqueHTML } from "./core/etablissement.js";
 import { hydrateIcons } from "./core/icons.js";
 import { state } from "./core/state.js";
 import { initTheme, syncTheme } from "./core/theme.js";
+import { installBulles } from "./components/bulle.js";
 import { installMailClicks } from "./components/mail.js";
 import { installDepotClicks } from "./features/depot/panel.js";
 import { newEvals, notesData } from "./features/notes/data.js";
@@ -55,6 +56,7 @@ on("logged-in", start);
 hydrateIcons();
 installDepotClicks();
 installMailClicks();
+installBulles();
 
 $("#refresh").addEventListener("click", async () => {
   const b = $("#refresh");

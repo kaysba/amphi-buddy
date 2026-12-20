@@ -5,6 +5,18 @@ import { esc } from "./dom.js";
 
 let current = null;
 
+const FOCUSABLES = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]';
+
+// Piège du focus : Tab et Maj+Tab bouclent dans `box` (modale ou bulle). À appeler depuis le keydown quand e.key === "Tab".
+export function trapFocus(e, box) {
+  const f = [...box.querySelectorAll(FOCUSABLES)].filter((el) => el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1], a = document.activeElement;
+  if (a === box || !box.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+}
+
 export const modalOpen = () => current !== null;
 export const closeModal = () => { if (current) current.close(); };
 
@@ -16,7 +28,6 @@ export function openModal({ id = "", className = "", labelledBy = "", html = "",
   document.body.appendChild(back);
   document.body.classList.add("modal-open");
   const box = back.firstElementChild;
-  const focusables = () => [...box.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]')].filter((e) => e.offsetParent !== null);
 
   const close = () => {
     if (!back.isConnected) return;
@@ -32,12 +43,7 @@ export function openModal({ id = "", className = "", labelledBy = "", html = "",
       e.preventDefault(); e.stopPropagation();
       if (onEscape) onEscape(close); else close();
     } else if (e.key === "Tab") {
-      const f = focusables();
-      if (!f.length) return;
-      const first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      trapFocus(e, box);
     }
   };
   document.addEventListener("keydown", onKey, true);

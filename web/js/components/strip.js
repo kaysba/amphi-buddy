@@ -2,6 +2,7 @@
 import { esc } from "../core/dom.js";
 import { hm, sameDay } from "../core/dates.js";
 import { subjectOf, subjStyle } from "../core/subjects.js";
+import { creneauAttrs } from "../core/creneaux.js";
 
 export function evMeta(ev) {
   return [ev.room, ev.teacher].filter(Boolean).join(", ");
@@ -23,10 +24,9 @@ export function strip(events, day) {
     ? `<span style="left:${(i / (to - from)) * 100}%">${from + i}h</span>` : "").join("");
   const evs = events.map((e) => {
     const past = e.e < now, live = e.s <= now && now < e.e;
-    return `<div class="strip-ev subj${past ? " past" : ""}${live ? " now" : ""}"
-      style="${subjStyle(subjectOf(e.title))};left:calc(${pos(e.s)}% + 2px);width:calc(${pos(e.e) - pos(e.s)}% - 4px)"
-      title="${esc(`${e.title}\n${hm(e.s)} – ${hm(e.e)}\n${evMeta(e)}`)}">
-      <span class="ti">${esc(e.title)}</span><span class="me">${hm(e.s)}, ${esc(e.room || "salle ?")}</span>${e.teacher ? `<span class="me">${esc(e.teacher)}</span>` : ""}</div>`;
+    return `<button ${creneauAttrs(e)} class="strip-ev subj${past ? " past" : ""}${live ? " now" : ""}"
+      style="${subjStyle(subjectOf(e.title))};left:calc(${pos(e.s)}% + 2px);width:calc(${pos(e.e) - pos(e.s)}% - 4px)">
+      <span class="ti">${esc(e.title)}</span><span class="me">${hm(e.s)}, ${esc(e.room || "salle ?")}</span>${e.teacher ? `<span class="me">${esc(e.teacher)}</span>` : ""}</button>`;
   }).join("");
   const line = showNow ? `<div class="now-line" style="left:${pos(now)}%"><span>${hm(now)}</span></div>` : "";
   return `<div class="strip"><div class="strip-grid">${grid}</div>${evs}${line}</div><div class="hours">${hours}</div>`;
@@ -34,8 +34,8 @@ export function strip(events, day) {
 
 export function slots(events) {
   const now = new Date();
-  return events.map((e) => `<div class="slot${e.e < now ? " past" : ""}">
+  return events.map((e) => `<button ${creneauAttrs(e)} class="slot${e.e < now ? " past" : ""}">
     <time>${hm(e.s)} – ${hm(e.e)}</time>
-    <div><div class="ti">${esc(e.title)}</div><div class="me">${esc(evMeta(e) || "Salle non indiquée")}</div></div>
-    <span class="tags"><span class="tag subj" style="${subjStyle(subjectOf(e.title))}">${e.type === "Autre" ? "Cours" : e.type}</span></span></div>`).join("");
+    <span><span class="ti">${esc(e.title)}</span><span class="me">${esc(evMeta(e) || "Salle non indiquée")}</span></span>
+    <span class="tags"><span class="tag subj" style="${subjStyle(subjectOf(e.title))}">${e.type === "Autre" ? "Cours" : e.type}</span></span></button>`).join("");
 }

@@ -4,6 +4,7 @@ import { fDate } from "../core/dates.js";
 import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { subjStyle, subjTag, subjectOf } from "../core/subjects.js";
+import { courseByCode } from "../core/cours.js";
 
 const res = { course: "all", q: "", cat: "Tout", group: "section" };
 const KIND_LABEL = { pdf: "pdf", slides: "ppt", doc: "doc", sheet: "xls", archive: "zip", code: "code", image: "img", file: "fichier", audio: "son" };
@@ -52,9 +53,7 @@ export async function viewResources() {
   if (params.has("cours") || params.has("cat")) {   // lien « Annales » : #/ressources?cours=R3.06&cat=Examen
     res.q = "";
     res.cat = CATS.includes(params.get("cat")) ? params.get("cat") : "Tout";
-    const code = (params.get("cours") || "").toUpperCase();
-    const c = code && (courses.find((x) => (x.short || "").toUpperCase() === code)
-      || courses.find((x) => (x.name.match(/\b[RS]\d\.\d{2}\b/i) || [""])[0].toUpperCase() === code));
+    const c = courseByCode(courses, params.get("cours"));
     res.course = c ? c.id : "all";
   }
   renderResources(courses);

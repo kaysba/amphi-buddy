@@ -3,6 +3,7 @@ import { $, esc } from "../core/dom.js";
 import { DAY, fShortMonth, hm, startOfDay } from "../core/dates.js";
 import { resources } from "../core/api.js";
 import { subjectOf, subjTag } from "../core/subjects.js";
+import { courseCode, lienAnnales } from "../core/cours.js";
 
 // Un créneau est un DS si son titre contient « DS » (avec numéro éventuel) comme mot entier : pas ADS, DSI, Deds.
 // Même règle côté Python (sources/ds.py, pour l'export .ics) : tests/test_calendar.py vérifie qu'elles restent identiques.
@@ -26,14 +27,6 @@ function upcomingDS(evs, now = new Date()) {
     .filter((e) => { const k = `${e.title.trim().toLowerCase()}|${e.start}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
-const courseCode = (titre) => ((titre.match(/\b[RS]\d\.\d{2}\b/i) || [])[0] || "").toUpperCase();
-function courseFor(courses, titre) {
-  const code = courseCode(titre);
-  if (!code) return null;
-  return courses.find((c) => (c.short || "").toUpperCase() === code)
-    || courses.find((c) => (c.name.match(/\b[RS]\d\.\d{2}\b/i) || [""])[0].toUpperCase() === code) || null;
-}
-
 function dsRow(e, courses) {
   const now = new Date();
   const days = Math.round((startOfDay(e.s) - startOfDay(now)) / DAY);
@@ -41,8 +34,8 @@ function dsRow(e, courses) {
   const urg = days <= 1 ? " late" : days <= 7 ? " soon" : "";
   const title = dsTitle(e.title);
   const when = live ? `En cours, jusqu'à ${hm(e.e)}` : days === 0 ? "aujourd'hui" : days === 1 ? "demain" : `dans ${days} jours`;
-  const course = courseFor(courses, e.title);
-  const annales = course ? `<a class="btn ghost ds-annales" href="#/ressources?cours=${encodeURIComponent(course.short || courseCode(e.title))}&cat=Examen">Annales</a>` : "";
+  const lien = lienAnnales(courses, e.title);
+  const annales = lien ? `<a class="btn ghost ds-annales" href="${esc(lien)}">Annales</a>` : "";
   return `<div class="due ds${urg}">
     <div class="due-date"><b>${e.s.getDate()}</b><span>${esc(fShortMonth.format(e.s))}</span></div>
     <div><div class="due-name">${esc(title)}</div>
@@ -59,5 +52,5 @@ export function renderDS(evs) {
   if (!all.length) { box.innerHTML = head + '<div class="empty">Aucun DS prévu dans les deux prochains mois.</div>'; return; }
   const draw = (courses) => { const b = $("#home-ds"); if (b) b.innerHTML = head + `<div class="due-list">${all.slice(0, 3).map((e) => dsRow(e, courses)).join("")}</div>`; };
   draw([]);
-  resources().then(draw).catch(() => {});   // le bouton « Annales » apparaît si un cours correspond ; sans Moodle, il n'y en a pas
+  resources().then(draw).catch(() => {});   // le bouton « Annales » apparaît si le cours a des annales ; sans Moodle, il n'y en a pas
 }
