@@ -1,5 +1,5 @@
 /* Établissement affiché : celui choisi dans l'assistant, sinon le profil actif de /api/me.
-   Les libellés, la marque et les services viennent du profil (sources/profils/), jamais du code. */
+   Les libellés, le nom de la composante et les services viennent du profil (sources/profils/), jamais du code. */
 import { esc } from "./dom.js";
 import { state } from "./state.js";
 
@@ -11,5 +11,6 @@ export const profil = () => choix || (state.me && state.me.etablissement) || nul
 // Vrai si l'établissement a ce service : "moodle", "edt", "notes", "mail" (voir sources/etablissements.py).
 export const a = (service) => Boolean(profil() && profil().services[service]);
 
-export const marqueHTML = (p = profil()) => (p
-  ? `${esc(p.marque.titre)}<small>${esc(p.marque.sousTitre)}</small>` : "");
+// Marque : le nom de l'application, et dessous la composante du profil actif.
+export const APP_NOM = "Amphi Buddy";
+export const marqueHTML = (p = profil()) => `${APP_NOM}${p ? `<small>${esc(p.composante)}</small>` : ""}`;

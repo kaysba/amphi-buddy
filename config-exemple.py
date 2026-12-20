@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────
-#  Options avancées du dashboard IUT (FACULTATIF)
+#  Options avancées d'Amphi Buddy (FACULTATIF)
 #
 #  Tu n'as PAS besoin de ce fichier : tout se règle dans la page web
 #  (assistant au premier lancement, puis page Réglages).

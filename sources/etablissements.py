@@ -4,8 +4,8 @@ Deux niveaux, des fichiers JSON dans sources/profils/ (des données, sans logiqu
 
   sources/profils/<université>/universite.json   ce que toute l'université partage : nom, libellés,
                                                  services communs (connexion, Moodle, emploi du temps, mail)
-  sources/profils/<université>/<composante>.json  une composante (IUT, faculté, école…) : son nom, sa marque,
-                                                 et seulement ce qui lui est propre (par exemple les notes)
+  sources/profils/<université>/<composante>.json  une composante (IUT, faculté, école…) : son nom (affiché sous
+                                                 « Amphi Buddy »), et seulement ce qui lui est propre (les notes…)
 
 Une composante hérite des services de son université. Un service qu'elle déclare remplace celui de
 l'université ; mis à null, il n'existe plus pour elle. L'identifiant d'une composante est
@@ -49,7 +49,6 @@ _CHAMPS_SERVICE = {   # champs obligatoires de chaque service, en plus de "type"
     "connexion": (), "moodle": ("url",), "edt": ("domaine", "site"), "notes": ("url",), "mail": ("domaine",),
 }
 _LIBELLES = ("compte", "identifiant", "exemple_identifiant")
-_MARQUE = ("titre", "sous_titre")
 
 
 # ── Validation ──────────────────────────────────────────────
@@ -152,10 +151,9 @@ def verifier_composante(comp):
     def propres(c, mal):
         if not _id_valide(c.get("universite")):
             mal("universite manquant ou invalide")
-        _groupe(c, "marque", _MARQUE, mal)
         if "services" in c:
             _services(c["services"], mal, obligatoires=False)
-    return _verifier(comp, {"id", "universite", "nom", "marque", "services"}, propres)
+    return _verifier(comp, {"id", "universite", "nom", "services"}, propres)
 
 
 def verifier(profil):
@@ -168,11 +166,9 @@ def verifier(profil):
         u = p.get("universite")
         if not (isinstance(u, dict) and _id_valide(u.get("id")) and _texte(u.get("nom"))):
             mal("universite manquant")
-        _groupe(p, "marque", _MARQUE, mal)
         _groupe(p, "libelles", _LIBELLES, mal)
         _services(p.get("services"), mal, obligatoires=True)
-    return _verifier(profil, {"id", "nom", "nom_court", "marque", "libelles", "services", "universite", "composante"},
-                     propres)
+    return _verifier(profil, {"id", "nom", "nom_court", "libelles", "services", "universite", "composante"}, propres)
 
 
 # ── Fusion et chargement ────────────────────────────────────
@@ -183,7 +179,6 @@ def fusionner(univ, comp):
         "id": comp["id"],
         "nom": f"{univ['nom']} · {comp['nom']}",
         "nom_court": univ["nom_court"],
-        "marque": comp["marque"],
         "libelles": univ["libelles"],
         "services": {nom: bloc for nom, bloc in services.items() if bloc is not None},
         "universite": {"id": univ["id"], "nom": univ["nom"]},
@@ -328,7 +323,6 @@ def public(profil):
         "nomCourt": profil["nom_court"],
         "universite": dict(profil["universite"]),
         "composante": profil["composante"],
-        "marque": {"titre": profil["marque"]["titre"], "sousTitre": profil["marque"]["sous_titre"]},
         "libelles": {"compte": lib["compte"], "identifiant": lib["identifiant"],
                      "exempleIdentifiant": lib["exemple_identifiant"]},
         "services": services,

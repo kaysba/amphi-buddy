@@ -1,5 +1,5 @@
 #!/bin/sh
-# macOS : double-clic pour lancer le dashboard (fait la même chose que lancer.sh).
+# macOS : double-clic pour lancer Amphi Buddy (fait la même chose que lancer.sh).
 cd "$(dirname "$0")" || exit 1
 sh ./lancer.sh "$@"
 status=$?

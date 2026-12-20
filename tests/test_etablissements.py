@@ -48,7 +48,7 @@ UNIV = {   # une université de test : tous ses services sont communs à ses com
 
 def comp(ident, nom="IUT d'Exemple", **services):
     """Fichier de composante de l'université de test ; `services` : ceux qu'elle ajoute, remplace ou retire (None)."""
-    c = {"id": ident, "universite": "exemple", "nom": nom, "marque": {"titre": "IUT Exemple", "sous_titre": "BUT Réseaux"}}
+    c = {"id": ident, "universite": "exemple", "nom": nom}
     if services:
         c["services"] = services
     return c
@@ -154,7 +154,7 @@ class ProfilsTest(unittest.TestCase):
         self.assertEqual(pub["services"]["edt"], {"type": "ade", "site": UNICA["services"]["edt"]["site"]})
         self.assertEqual(pub["services"]["mail"], {"type": "outlook", "domaine": "etu.unice.fr"})
         self.assertEqual(set(pub["services"]), set(UNICA["services"]))
-        self.assertEqual(set(pub), {"id", "nom", "nomCourt", "universite", "composante", "marque", "libelles", "services"})
+        self.assertEqual(set(pub), {"id", "nom", "nomCourt", "universite", "composante", "libelles", "services"})
         self.assertEqual(pub["universite"], {"id": "unica", "nom": "Université Côte d'Azur"})
         self.assertEqual(pub["composante"], "IUT Nice Côte d'Azur")
         self.assertEqual(pub["nom"], "Université Côte d'Azur · IUT Nice Côte d'Azur")
@@ -187,7 +187,6 @@ class HeritageTest(unittest.TestCase):
         self.assertEqual(p["nom"], "Université d'Exemple · IUT d'Exemple")
         self.assertEqual((p["universite"], p["composante"]), ({"id": "exemple", "nom": "Université d'Exemple"}, "IUT d'Exemple"))
         self.assertEqual((p["nom_court"], p["libelles"]), ("Exemple", UNIV["libelles"]))
-        self.assertEqual(p["marque"]["titre"], "IUT Exemple")                   # la marque est celle de la composante
 
     def test_un_service_declare_remplace_celui_de_l_universite(self):
         edt = {"type": "ade", "domaine": "poly.autre.test", "site": "https://edt.poly.autre.test"}
@@ -205,11 +204,11 @@ class HeritageTest(unittest.TestCase):
         profils, pb = etablissements.assembler([UNIV], [{**comp("x"), "universite": "inconnue"}])
         self.assertEqual(profils, {})
         self.assertTrue(any("université inconnue" in x for x in pb), pb)
-        sans_marque = comp("y")
-        del sans_marque["marque"]
-        profils, pb = etablissements.assembler([UNIV], [sans_marque, comp("z", services_en_trop=1)])
+        sans_nom = comp("y")
+        del sans_nom["nom"]
+        profils, pb = etablissements.assembler([UNIV], [sans_nom, comp("z", services_en_trop=1)])
         self.assertEqual(profils, {})
-        self.assertTrue(any("marque manquant" in x for x in pb), pb)
+        self.assertTrue(any("nom manquant" in x for x in pb), pb)
         self.assertTrue(any("service inconnu" in x for x in pb), pb)
         _, pb = etablissements.assembler([{**UNIV, "nom_court": ""}], [])
         self.assertTrue(any("nom_court manquant" in x for x in pb), pb)
@@ -461,7 +460,8 @@ class RoutesEtablissementsTest(unittest.TestCase):
         self.assertEqual(st, 200)
         e = me["etablissement"]
         self.assertEqual(e, etablissements.public(UNICA))
-        self.assertEqual(e["marque"], {"titre": "IUT Nice", "sousTitre": "BUT Informatique"})
+        self.assertEqual(e["composante"], "IUT Nice Côte d'Azur")                # affiché sous « Amphi Buddy »
+        self.assertNotIn("marque", e)
         self.assertEqual(e["libelles"]["identifiant"], "Identifiant UniCA")
         self.assertEqual(set(e["services"]), {"connexion", "moodle", "edt", "notes", "mail"})
         self.assertFalse(me["autresEtablissements"])                         # un seul profil pour l'instant

@@ -2,7 +2,6 @@
   "id": "unica-iut",
   "universite": "unica",
   "nom": "IUT Nice Côte d'Azur",
-  "marque": { "titre": "IUT Nice", "sous_titre": "BUT Informatique" },
   "services": {
     "notes": { "type": "scodoc-passerelle", "url": "https://iut-notes.unice.fr" }
   }

@@ -8,6 +8,9 @@ import hashlib
 
 from .ds import JOURS, upcoming_ds  # noqa: F401  (JOURS : période exportée)
 
+# Ancien nom de l'application (« iut-dashboard »), gardé volontairement : il fait partie de l'UID de chaque
+# événement (« devoir-1@iut-dashboard »). Le changer ferait apparaître en double tous les DS et devoirs
+# chez ceux qui sont abonnés au calendrier. Il sert aussi au PRODID du fichier. Ne pas renommer.
 DOMAINE_UID = "iut-dashboard"
 NON_RENDUS = ("a_rendre", "brouillon")
 
