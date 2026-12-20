@@ -3,12 +3,12 @@ import base64
 import html
 import random
 import re
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 from .common import (Session, SourceError, delete_secret, http_get, http_post_json,
                      http_post_multipart, load_secret, save_secret)
+from .journal import LOG
 from .sso import cas_login
 from .settings import opt, refus_connexion
 
@@ -250,8 +250,7 @@ class Moodle:
         except SourceError as e:
             if str(e) == "SESSION_EXPIRED":
                 raise
-            print(f"[moodle] Avertissement : calendrier indisponible ({e}). "
-                  "Retour à un appel par devoir.", file=sys.stderr)
+            LOG.warning("[moodle] Avertissement : calendrier indisponible (%s). Retour à un appel par devoir.", e)
             self._calendar_ok = False
             return None
         self._calendar_ok = True

@@ -5,8 +5,12 @@
 #  (assistant au premier lancement, puis page Réglages).
 #
 #  Ce fichier documente les options avancées. Le dashboard ne le lit pas.
-#  Pour en changer une, crée un fichier config.py à côté de dashboard.py
-#  et recopie-y seulement les lignes voulues. Une option réglée dans la page
+#  Pour en changer une, crée un fichier config.py et recopie-y seulement les
+#  lignes voulues. Où le mettre : à côté de dashboard.py si tu lances les
+#  sources ; dans le dossier de données si tu utilises l'application (exe) :
+#  %APPDATA%\Amphi Buddy (Windows), ~/Library/Application Support/Amphi Buddy
+#  (macOS), ~/.local/share/amphi-buddy (Linux).
+#  Une option réglée dans la page
 #  passe avant config.py ; une option absente prend sa valeur par défaut.
 #  config.py est dans .gitignore : ne le pousse jamais sur Git.
 # ─────────────────────────────────────────────────────────────

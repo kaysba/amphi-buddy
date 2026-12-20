@@ -1,6 +1,6 @@
 """Valeurs par défaut de toutes les options.
 
-Ordre de priorité (voir sources/settings.py) : réglages faits dans la page (.cache/settings.json),
+Ordre de priorité (voir sources/settings.py) : réglages faits dans la page (settings.json, dans le dossier de données : sources/chemins.py),
 puis config.py s'il existe, puis le profil d'établissement (sources/profils/), puis ces valeurs. Dans le code, lire une option avec opt("NOM").
 Les options de config-exemple.py ont ici la même valeur : tests/test_config.py le vérifie.
 """

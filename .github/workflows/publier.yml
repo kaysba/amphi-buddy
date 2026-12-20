@@ -1,0 +1,78 @@
+name: Publier
+
+# Sur un tag v* : construit Amphi Buddy pour Windows, macOS et Linux, puis attache les trois archives à une Release en
+# BROUILLON (rien n'est public tant que tu ne la publies pas toi-même sur GitHub). Le tag est créé par toi, jamais ici :
+#   git tag v1.0.0 && git push origin v1.0.0     (le numéro doit être celui de sources/__init__.py)
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  construire:
+    name: Construire (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Le tag correspond au numéro de version
+        shell: bash
+        run: |
+          version=$(python -c "from sources import __version__; print(__version__)")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à sources/__init__.py (version $version)." >&2
+            exit 1
+          fi
+      - name: Tests
+        run: python -m unittest discover tests
+      - name: Outils de construction
+        run: python -m pip install -r requirements-build.txt
+      - name: Construire
+        run: python -m PyInstaller amphi-buddy.spec --noconfirm
+      - name: Vérifier l'exe (démarrage, /api/ping, /api/quit)
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) exe="dist/amphi-buddy/amphi-buddy.exe" ;;
+            macOS)   exe="dist/Amphi Buddy.app/Contents/MacOS/amphi-buddy" ;;
+            *)       exe="dist/amphi-buddy/amphi-buddy" ;;
+          esac
+          python outils/verifier_exe.py "$exe" --version "$(python -c 'from sources import __version__; print(__version__)')"
+      - name: Archiver
+        run: python outils/empaqueter.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amphi-buddy-${{ runner.os }}
+          path: |
+            dist/Amphi-Buddy-*.zip
+            dist/Amphi-Buddy-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Release en brouillon
+    needs: construire
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: archives
+          merge-multiple: true
+      - name: Créer la Release (brouillon)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Application de bureau Amphi Buddy. Télécharge l'archive de ton système, décompresse-la et lance Amphi Buddy.
+          Premier lancement : voir la section « Installation » du README (avertissement Windows SmartScreen, blocage macOS,
+          `chmod +x` sous Linux). Les fichiers ne sont pas signés.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" archives/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Amphi Buddy ${GITHUB_REF_NAME#v}" --notes-file notes.md

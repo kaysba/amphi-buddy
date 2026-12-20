@@ -1,6 +1,6 @@
 """Profils d'établissement (sources/profils/*.json), réglage ETABLISSEMENT et premier pas de l'assistant.
 
-Rien ne touche au vrai dossier .cache/ ni au vrai config.py : chaque test travaille dans un dossier temporaire.
+Rien ne touche au vrai dossier de données ni au vrai config.py : chaque test travaille dans un dossier temporaire.
 Les profils de remplacement (« autre ») sont injectés le temps d'un test : aucun profil réel n'est modifié.
 """
 import contextlib

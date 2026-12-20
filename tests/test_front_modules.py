@@ -242,7 +242,8 @@ class ServiTest(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(headers.get_content_type(), "text/javascript")
                 self.assertEqual(headers["Cache-Control"], "no-cache")
-                self.assertEqual(body.decode("utf-8"), read(f))
+                # read() ramène les fins de ligne à \n ; un dépôt récupéré sous Windows (core.autocrlf) les sert en \r\n.
+                self.assertEqual(body.decode("utf-8").replace("\r\n", "\n"), read(f))
 
     def test_liens_d_index_html(self):
         _, _, body = self.get("/")

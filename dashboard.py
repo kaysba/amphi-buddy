@@ -6,9 +6,14 @@ Lancer :  double-clic sur lancer.bat (Windows), lancer.command (macOS) ou lancer
 Tout se règle dans la page web : un assistant s'ouvre au premier lancement.
 Essai  :  python3 dashboard.py --demo           (données fictives)
           python3 dashboard.py --demo --setup   (l'assistant de premier lancement, en démo)
+Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (crée le raccourci du bureau et du menu),
+          --version.
+Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
+données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
 import datetime as dt
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -27,24 +32,75 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 if sys.version_info < (3, 8):
     sys.exit("Python 3.8 ou plus récent est nécessaire : https://www.python.org/downloads/")
 
-from sources import calendrier, common, demo, etablissements, settings  # noqa: E402
-from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
-from sources.common import (UA, Session, SourceError, TTLCache, delete_secret, load_secret,  # noqa: E402
-                            parse_multipart, save_secret)
-from sources.defaults import DEFAULTS  # noqa: E402
-from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
-from sources.notes import Notes  # noqa: E402
-from sources.outlook import Outlook  # noqa: E402
-from sources.settings import opt  # noqa: E402
+from sources import __version__, alerte  # noqa: E402  (alerte : aucune dépendance, sert si le reste ne se charge pas)
 
 DEMO = "--demo" in sys.argv
 DEMO_SETUP = DEMO and "--setup" in sys.argv   # démo de l'assistant de premier lancement
+LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas importé par les tests)
+
+try:
+    from sources import appli, calendrier, chemins, common, demo, etablissements, journal, raccourci, settings  # noqa: E402
+    from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
+    from sources.common import (UA, Session, SourceError, TTLCache, delete_secret, load_secret,  # noqa: E402
+                                parse_multipart, save_secret)
+    from sources.defaults import DEFAULTS  # noqa: E402
+    from sources.journal import LOG  # noqa: E402
+    from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
+    from sources.notes import Notes  # noqa: E402
+    from sources.outlook import Outlook  # noqa: E402
+    from sources.settings import opt  # noqa: E402
+except Exception:  # noqa: BLE001 — sans console (exe, pythonw) une erreur ici ne se verrait nulle part
+    if not LANCE_A_LA_MAIN:
+        raise
+    alerte.afficher("Amphi Buddy n'a pas pu charger ses fichiers. Réinstalle-le depuis la page Releases.",
+                    traceback.format_exc())
+    sys.exit(1)
+
+
+def _fatal(message, details=""):
+    """Erreur de démarrage : visible même sans console (page dans le navigateur), puis arrêt."""
+    alerte.afficher(message, details, journal=os.path.join(chemins.dossier_donnees(), journal.FICHIER) if not DEMO else "",
+                    ouvrir="--no-browser" not in sys.argv)
+    sys.exit(1)
+
+
+def _demarrer_systeme():
+    """Dossier de données (avec l'ancien .cache/ rapatrié), journal et gestion des erreurs. La démo n'écrit rien."""
+    journal.installer_crochets()
+    if DEMO:
+        journal.configurer(None, niveau=logging.DEBUG if "--verbose" in sys.argv else logging.INFO)
+        return
+    try:
+        dossier, deplaces, remarque = chemins.preparer()
+    except OSError as e:
+        journal.configurer(None)
+        _fatal(f"Amphi Buddy ne peut pas écrire dans son dossier de données ({chemins.dossier_donnees()}) : {e}")
+    journal.configurer(dossier, niveau=logging.DEBUG if "--verbose" in sys.argv else logging.INFO)
+    LOG.info("Amphi Buddy %s, Python %s, %s, données : %s", __version__, sys.version.split()[0],
+             "exe" if chemins.gelee() else "sources", dossier)
+    if deplaces:
+        LOG.info("Migration : l'ancien dossier .cache/ a été déplacé vers %s (%s).", dossier, ", ".join(deplaces))
+    if remarque:
+        LOG.warning("Migration : %s", remarque)
+
+
+if LANCE_A_LA_MAIN:
+    if "--version" in sys.argv:
+        print(f"Amphi Buddy {__version__}")
+        sys.exit(0)
+    _demarrer_systeme()
 
 # La démo n'utilise ni config.py ni settings.json, et n'écrit rien : captures sans donnée personnelle.
-settings.utiliser_config(None if DEMO else settings.charger_config())
-settings.charger(memoire_seule=DEMO)
+try:
+    settings.utiliser_config(None if DEMO else settings.charger_config())
+    settings.charger(memoire_seule=DEMO)
+except Exception:  # noqa: BLE001 — typiquement une erreur de syntaxe dans config.py
+    if not LANCE_A_LA_MAIN:
+        raise
+    _fatal("Amphi Buddy n'a pas pu lire sa configuration (config.py ou réglages). Corrige ou supprime le fichier en cause.",
+           traceback.format_exc())
 
-WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+WEB_DIR = chemins.ressource("web")
 STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml"}
 
 # login, prénom (lu dans Moodle) et adresse mail proposée (profil Moodle, sinon identifiant@domaine de l'établissement)
@@ -158,7 +214,7 @@ def _login(payload):
             try:
                 notes_job.result()
             except Exception as e:  # noqa: BLE001
-                print(f"[notes] connexion impossible : {e}", file=sys.stderr)
+                LOG.warning("[notes] connexion impossible : %s", e)
         pool.shutdown()
         if not ok:
             notes.forget()
@@ -190,15 +246,51 @@ def api_logout():
     return {"ok": True}
 
 
+def _effacer_donnees(dossier):
+    """Vide le dossier de données (session, jetons, réglages). Restent le journal en cours (il est ouvert, et le masquage
+    n'y laisse aucun secret), les icônes des raccourcis et le config.py de l'utilisateur, qui ne sont pas des données de
+    session. Le dossier lui-même est supprimé s'il ne reste rien."""
+    gardes = (journal.FICHIER, chemins.SLUG + ".", "config.py")
+    try:
+        noms = os.listdir(dossier)
+    except OSError:
+        return
+    for nom in noms:
+        if nom.startswith(gardes):
+            continue
+        chemin = os.path.join(dossier, nom)
+        if os.path.isdir(chemin) and not os.path.islink(chemin):
+            shutil.rmtree(chemin, ignore_errors=True)
+        else:
+            try:
+                os.remove(chemin)
+            except OSError:
+                pass
+    try:
+        os.rmdir(dossier)
+    except OSError:
+        pass
+
+
 def api_reset(payload):
-    """« Tout effacer de cet ordinateur » : session, jetons et réglages (tout le dossier .cache/)."""
+    """« Tout effacer de cet ordinateur » : session, jetons et réglages (tout le dossier de données)."""
     if payload.get("confirm") is not True:
         raise settings.ReglageInvalide("Confirmation manquante.")
     api_logout()
     if not DEMO:
-        shutil.rmtree(common.CACHE_DIR, ignore_errors=True)
+        _effacer_donnees(common.CACHE_DIR)
+        LOG.info("Données effacées à la demande de l'utilisateur.")
     settings.oublier()
     return {"ok": True}
+
+
+def api_raccourci():
+    """Crée le raccourci du bureau et du menu (même chose que --raccourci)."""
+    if DEMO:
+        raise SourceError("Le raccourci n'est pas disponible en mode démo.")
+    crees = raccourci.creer()
+    LOG.info("Raccourci créé : %s", ", ".join(crees))
+    return {"ok": True, "crees": crees}
 
 
 # Quel cache vider quand un réglage change.
@@ -293,7 +385,7 @@ def _subject_config():
             if not HEX_COLOR.fullmatch(str(couleur)):
                 raise ValueError(f"couleur {couleur!r} invalide (format #RRGGBB attendu)")
         except (re.error, ValueError, KeyError, TypeError, AttributeError) as e:
-            print(f"[config] MATIERES[{i}] ignorée : {e}", file=sys.stderr)
+            LOG.warning("[config] MATIERES[%s] ignorée : %s", i, e)
             continue
         matieres.append({"motif": motif, "nom": str(nom), "couleur": couleur.upper()})
     secours = []
@@ -301,7 +393,7 @@ def _subject_config():
         if isinstance(c, str) and HEX_COLOR.fullmatch(c):
             secours.append(c)
         else:
-            print(f"[config] COULEURS_SECOURS : {c!r} ignorée (format #RRGGBB attendu)", file=sys.stderr)
+            LOG.warning("[config] COULEURS_SECOURS : %r ignorée (format #RRGGBB attendu)", c)
     return matieres, secours or list(DEFAULTS["COULEURS_SECOURS"])
 
 
@@ -367,6 +459,7 @@ def api_me(_q):
             "notes": DEMO or notes.has_password(),
         },
         "mail": mail_address(),
+        "application": {"version": __version__, "exe": chemins.gelee(), "raccourci": raccourci.disponible()},
     }
     if logged_in():
         me["settings"] = _settings_publics()
@@ -481,24 +574,42 @@ ROUTES = {
 }
 
 
+class Serveur(ThreadingHTTPServer):
+    daemon_threads = True
+    # Windows : SO_REUSEADDR y laisse deux serveurs écouter le même port (le second reçoit des connexions de l'autre).
+    # Sans lui, un second lancement échoue proprement et détecte l'instance déjà là. Linux et macOS en ont besoin
+    # pour relancer tout de suite après un arrêt.
+    allow_reuse_address = os.name != "nt"
+
+    def handle_error(self, request, client_address):
+        LOG.error("Erreur pendant une requête", exc_info=True)
+
+
+# POST réservés à la page elle-même : l'en-tête Origin est obligatoire (voir do_POST).
+POST_ORIGINE_OBLIGATOIRE = ("/api/quit", "/api/raccourci")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "amphi-buddy"
 
     def log_message(self, fmt, *args):
         if "--verbose" in sys.argv:
-            super().log_message(fmt, *args)
+            LOG.info("%s %s", self.address_string(), fmt % args)   # masquer() retire clés et jetons des adresses
 
     # Le serveur n'accepte que les requêtes venant de ta machine.
     def _host_ok(self):
         host = (self.headers.get("Host") or "").split(":")[0]
         return host in ("127.0.0.1", "localhost")
 
-    def _json(self, data, status=200):
+    def _json(self, data, status=200, fermer=False):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        if fermer:
+            self.send_header("Connection", "close")
+            self.close_connection = True
         self.end_headers()
         self.wfile.write(body)
 
@@ -516,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
         if msg == "NOT_CONNECTED":
             return self._json({"error": "Outlook n'est pas connecté.", "code": "mail_not_connected"}, 401)
         if not isinstance(e, SourceError):
-            traceback.print_exc()
+            LOG.error("Erreur inattendue dans %s", urllib.parse.urlsplit(self.path).path, exc_info=e)
             msg = f"Erreur inattendue : {e}"
         self._json({"error": msg}, getattr(e, "status", 502))
 
@@ -526,6 +637,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         q = urllib.parse.parse_qs(url.query)
         force = q.get("refresh", ["0"])[0] == "1"
+        if url.path == appli.PING:      # publique : la deuxième instance s'en sert pour savoir qui occupe le port
+            return self._json(appli.ping())
         if url.path == CALENDAR_PATH:   # lu par un agenda, sans session : la clé suffit
             return self._calendar(q)
         depot_get = re.fullmatch(r"/api/assignments/(\d+)/depot", url.path)
@@ -549,12 +662,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(e)
         return self._static(url.path)
 
+    def _refuser(self):
+        """403 après avoir vidé le corps reçu : sinon Windows coupe la connexion avant que la page ait lu la réponse."""
+        try:
+            self._read_body(65536)
+        except Exception:  # noqa: BLE001
+            self.close_connection = True
+        self.send_error(403)
+
     def do_POST(self):
         if not self._host_ok():
-            return self.send_error(403)
+            return self._refuser()
         origin = self.headers.get("Origin", "")
         if origin and urllib.parse.urlsplit(origin).hostname not in ("127.0.0.1", "localhost"):
-            return self.send_error(403)
+            return self._refuser()
+        if self.path in POST_ORIGINE_OBLIGATOIRE:
+            return self._post_page_seule()
         depot_post = re.fullmatch(r"/api/assignments/(\d+)/(draft|submit|delete-file)", self.path)
         if depot_post:
             return self._depot_post(int(depot_post.group(1)), depot_post.group(2))
@@ -574,6 +697,23 @@ class Handler(BaseHTTPRequestHandler):
             if not logged_in():
                 return self._json({"error": "Connecte-toi d'abord.", "code": "login_required"}, 401)
             return self._json(POST_ROUTES[self.path](payload))
+        except Exception as e:  # noqa: BLE001
+            return self._error(e)
+
+    def _post_page_seule(self):
+        """Arrêter l'appli ou créer un raccourci : réservé à la page d'Amphi Buddy. Contrairement aux autres POST, une
+        requête sans Origin est refusée (un script ou un autre site ne doit pas pouvoir arrêter l'appli), et l'Origin doit
+        être celle de notre page (hôte local ET notre port). Pas de connexion exigée : on peut quitter depuis l'écran de
+        connexion."""
+        if not appli.origine_locale(self.headers.get("Origin", ""), self.server.server_address[1]):
+            return self._refuser()
+        try:
+            self._read_body(65536)               # corps vidé : la réponse part proprement avant l'arrêt
+            if self.path == "/api/raccourci":
+                return self._json(api_raccourci())
+            LOG.info("Arrêt demandé depuis la page.")
+            self._json({"ok": True}, fermer=True)
+            threading.Timer(0.3, self.server.shutdown).start()   # shutdown() attend la fin de la boucle : jamais dans ce fil
         except Exception as e:  # noqa: BLE001
             return self._error(e)
 
@@ -652,7 +792,7 @@ class Handler(BaseHTTPRequestHandler):
             body = calendar_ics().encode("utf-8")
         except Exception as e:  # noqa: BLE001
             if not isinstance(e, SourceError):
-                traceback.print_exc()
+                LOG.error("Erreur inattendue dans le calendrier .ics", exc_info=e)
             return self.send_error(503, "Calendrier indisponible")
         self.send_response(200)
         self.send_header("Content-Type", "text/calendar; charset=utf-8")
@@ -728,30 +868,63 @@ def _port_argument():
         v = a.split("=", 1)[1] if a.startswith("--port=") else sys.argv[i + 1] if a == "--port" and i + 1 < len(sys.argv) else None
         if v is not None:
             if not v.isdigit() or not 1024 <= int(v) <= 65535:
-                sys.exit("--port : nombre entre 1024 et 65535 attendu.")
+                _fatal("--port : un nombre entre 1024 et 65535 est attendu.")
             return int(v)
     return None
+
+
+def _port_occupe(port, detail=None):
+    """Le port est pris par un autre programme (pas par une instance d'Amphi Buddy) : on le dit, sans console non plus."""
+    _fatal(f"Le port {port} est utilisé par un autre programme, Amphi Buddy ne peut pas s'y installer.\n"
+           f"Ferme ce programme, ou choisis un autre port : lance Amphi Buddy avec l'option --port 9000, "
+           f"ou écris PORT = 9000 dans le fichier config.py (dossier : {chemins.dossier_config()}).",
+           str(detail or ""))
+
+
+def _ouvrir_instance_existante(port):
+    """Une autre instance d'Amphi Buddy tourne déjà sur ce port : on ouvre sa page et on s'arrête proprement."""
+    url = f"http://localhost:{port}/"
+    LOG.info("Amphi Buddy tourne déjà sur le port %s : ouverture de %s.", port, url)
+    print(f"\n  Amphi Buddy tourne déjà : {url}\n")
+    if "--no-browser" not in sys.argv:
+        webbrowser.open(url)
 
 
 def main():
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
     mimetypes.add_type("font/woff2", ".woff2")
+    if "--raccourci" in sys.argv:
+        try:
+            crees = raccourci.creer()
+        except SourceError as e:
+            _fatal(f"Raccourci impossible : {e}")
+        LOG.info("Raccourci créé : %s", ", ".join(crees))
+        print("\n  Raccourci créé :\n  " + "\n  ".join(crees) + "\n")
+        return
     if settings.config_actuelle() is not None:
-        print("[config] config.py lu : ses options servent quand la page ne les règle pas.", file=sys.stderr)
+        LOG.warning("[config] config.py lu : ses options servent quand la page ne les règle pas.")
     port = _port_argument() or opt("PORT")
+    # Une seule instance : on essaie d'abord de prendre le port (réponse immédiate, sans ping qui, sous Windows, met ~2 s à
+    # constater qu'un port est libre). S'il est pris, /api/ping dit si c'est une autre instance d'Amphi Buddy ou un autre
+    # programme. Tout cela passe avant init_session(), qui efface des fichiers de session : un deuxième lancement ne doit
+    # jamais y toucher chez l'instance qui tourne.
+    try:
+        httpd = Serveur(("127.0.0.1", port), Handler)
+    except OSError as e:
+        etat = appli.sonder(port, delai=3)
+        if etat == "nous" and not DEMO:
+            return _ouvrir_instance_existante(port)
+        if etat == "nous":
+            _fatal(f"Amphi Buddy tourne déjà sur le port {port} : lance la démo sur un autre port (--demo --port 8790).")
+        _port_occupe(port, e)
     if not DEMO:
         import atexit
         init_session()
         atexit.register(forget_unless_remembered)
-    try:
-        httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    except OSError:
-        sys.exit(f"\n  Le port {port} est déjà utilisé : le dashboard tourne sans doute déjà.\n"
-                 f"  Ouvre http://localhost:{port}/ dans ton navigateur, ou ferme l'ancienne fenêtre du dashboard.\n"
-                 f"  (Si c'est un autre programme : change le port dans Réglages > Avancé.)\n")
     PORT_ACTUEL[0] = port
     url = f"http://localhost:{port}/"
+    LOG.info("Serveur démarré sur %s%s", url, " (démo)" if DEMO else "")
     print(f"\n  Amphi Buddy {'(mode démo) ' if DEMO else ''}: {url}")
     print("  Laisse cette fenêtre ouverte pendant que tu utilises le dashboard. Ctrl+C pour arrêter.\n")
     if opt("OUVRIR_NAVIGATEUR") and "--no-browser" not in sys.argv:
@@ -759,8 +932,17 @@ def main():
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n  Arrêté.")
+        pass
+    finally:
+        httpd.server_close()
+    LOG.info("Arrêté.")
+    print("\n  Arrêté.")
 
 
-if __name__ == "__main__":
-    main()
+if LANCE_A_LA_MAIN:
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:  # noqa: BLE001 — jamais « rien ne se passe » : l'erreur est dite, même sans console
+        _fatal("Amphi Buddy s'est arrêté à cause d'une erreur inattendue.", traceback.format_exc())

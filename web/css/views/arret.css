@@ -1,0 +1,7 @@
+/* ── Page « Amphi Buddy est arrêté » : remplace toute l'interface une fois le serveur éteint ── */
+body.stopped > :not(.stopped-page) { display: none !important; }
+.stopped-page { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: var(--s3); padding: var(--s6); text-align: center; outline: none; background-image: var(--aurora-voile); }
+.stopped-page .brand { display: flex; margin-bottom: var(--s6); padding: 0; }   /* layout.css la masque sous 900 px */
+.stopped-page h1 { margin: 0; font-size: var(--fs-xl); font-weight: 500; letter-spacing: -0.025em; }
+.stopped-page p { margin: 0; color: var(--ink-2); }
+.stopped-page .note { color: var(--muted); font-size: var(--fs-sm); }

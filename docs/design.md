@@ -74,6 +74,11 @@ Chaque valeur existe en hex (repli calculé) puis en `oklch()` dans un `@support
 - Elle s'ouvre sans attendre Moodle : le lien arrive ensuite, ou une mention discrète le remplace (pas de cours, cours sans document, Moodle indisponible). Jamais de lien vers une vue vide.
 - Échap, clic dehors ou « Fermer » la ferment et le focus revient au créneau.
 
+### Application de bureau : section Réglages et page « arrêté »
+- Réglages, section « Application » (entre Avancé et Effacer), mêmes lignes `set-row` que le reste : Version (« Amphi Buddy 1.0.0 »), Raccourci (bouton « Créer un raccourci sur le bureau », absent si le système ne sait pas le faire), Arrêt (bouton « Quitter Amphi Buddy »). Boutons neutres (`btn`) : l'action rouge reste réservée à « Tout effacer ».
+- « Quitter » demande confirmation (`confirmModal`), puis la page remplace toute l'interface : marque, « Amphi Buddy est arrêté », « Tu peux fermer cet onglet. », une ligne pour le relancer. Sur fond aurore comme l'écran de connexion, centrée, sans bouton (il n'y a plus de serveur). `css/views/arret.css`.
+- L'écran de connexion garde un lien discret « Quitter Amphi Buddy » : on doit pouvoir quitter sans compte.
+
 ## Typographie
 
 Schibsted Grotesk (locale). Six tailles, trois graisses (400, 500, 600).

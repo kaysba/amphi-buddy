@@ -8,6 +8,7 @@ import { state } from "../core/state.js";
 import { setTheme, themeMode } from "../core/theme.js";
 import { bindMailConnect, mailConnect } from "../components/mail.js";
 import { adeForm, bindAdeForm, coursCount } from "../features/ade/form.js";
+import { bindApplication, sectionApplication } from "../features/appli/bureau.js";
 
 const SET_ORIGIN = { config: "vient de config.py", defaut: "valeur par défaut" };
 const originNote = (s, key) => (s.origine && SET_ORIGIN[s.origine[key]] && s.origine[key] === "config"
@@ -96,6 +97,8 @@ export async function viewSettings() {
         <span class="set-help">Pris en compte au prochain lancement.${s.portActuel && s.port !== s.portActuel ? ` En ce moment : ${s.portActuel}.` : ""}</span></span></div>
     </details>
 
+    ${me.application ? sectionApplication(me.application) : ""}
+
     <section class="panel set-sec danger-sec" aria-labelledby="set-wipe"><h2 id="set-wipe">Effacer</h2>
       <p class="set-help">Supprime de cet ordinateur la session, les jetons Moodle et Outlook et tous les réglages (lien ADE, couleurs…). Le dashboard revient à l'assistant de premier lancement.</p>
       <div class="set-actions"><button class="btn danger" type="button" id="wipe">Tout effacer de cet ordinateur</button></div>
@@ -103,6 +106,7 @@ export async function viewSettings() {
     </div>`;
 
   const fail = (e) => toast(e.message);
+  bindApplication(main);
   $("#set-logout")?.addEventListener("click", logout);
 
   // Efface tout (session, jetons, réglages, y compris l'établissement) puis recharge : l'assistant repart de l'étape 1.
