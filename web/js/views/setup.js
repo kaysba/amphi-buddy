@@ -1,5 +1,5 @@
 /* Assistant de premier lancement ; showAuth choisit entre l'assistant et l'écran de connexion. */
-import { listEtablissements, refreshMe, saveSettings } from "../core/api.js";
+import { listUniversites, refreshMe, saveSettings } from "../core/api.js";
 import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { emit } from "../core/events.js";
@@ -25,27 +25,39 @@ function stepsBar(n) {
   }).join("")}</ol>`;
 }
 
-// Étape 1 : l'établissement. Le choix reste dans le navigateur ; le serveur ne l'enregistre qu'une fois la connexion réussie.
+// Étape 1 : l'université, puis sa composante (IUT, faculté…). Le choix reste dans le navigateur ;
+// le serveur ne l'enregistre qu'une fois la connexion réussie.
 async function stepEtablissement(wrap) {
-  const liste = await listEtablissements();
+  const universites = await listUniversites();
   const actif = profil();
+  const options = (items, courant, texte) => items.map((x) => `<option value="${esc(x.id)}"${x.id === courant ? " selected" : ""}>${esc(texte(x))}</option>`).join("");
   main.innerHTML = wrap(`<form id="etab" class="wiz-body">
     <h1>Ton établissement</h1>
-    <p class="lead">Choisis où tu étudies : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails.</p>
-    <fieldset class="choices"><legend class="sr">Établissement</legend>
-      ${liste.map((p) => `<label class="choice"><input type="radio" name="etab" value="${esc(p.id)}"${p.id === actif.id ? " checked" : ""}>
-        <span class="choice-card"><span class="choice-text"><b>${esc(p.nom)}</b>
-          <small>${Object.keys(SERVICES).filter((k) => p.services[k]).map((k) => SERVICES[k]).join(" · ")}</small></span>
-          <span class="choice-mark" aria-hidden="true">${icon("check")}</span></span></label>`).join("")}
-    </fieldset>
+    <p class="lead">Choisis ton université, puis ta composante : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails.</p>
+    <label>Université<select name="univ">${options(universites, actif.universite.id, (u) => u.nom)}</select></label>
+    <label>Composante<select name="compo"></select></label>
+    <p class="etab-services" id="etab-services"></p>
     <p class="hint">D'autres établissements arriveront plus tard.</p>
     <div class="wiz-foot"><span></span><button class="btn primary" type="submit">Continuer</button></div>
   </form>`);
   const f = $("#etab");
-  $("input:checked", f).focus();
+  const composantes = () => universites.find((u) => u.id === f.univ.value).composantes;
+  const montrer = () => {
+    const p = composantes().find((c) => c.id === f.compo.value);
+    $("#etab-services").textContent = Object.keys(SERVICES).filter((k) => p.services[k]).map((k) => SERVICES[k]).join(" · ");
+  };
+  const remplir = (courant) => {
+    const liste = composantes();
+    f.compo.innerHTML = options(liste, liste.some((c) => c.id === courant) ? courant : liste[0].id, (c) => c.composante);
+    montrer();
+  };
+  remplir(actif.id);
+  f.univ.addEventListener("change", () => remplir(null));
+  f.compo.addEventListener("change", montrer);
+  f.univ.focus();
   f.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    choisir(liste.find((p) => p.id === f.etab.value));
+    choisir(composantes().find((c) => c.id === f.compo.value));
     wizard.step = 2;
     showSetup();
   });

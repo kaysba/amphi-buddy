@@ -343,8 +343,11 @@ PORT_ACTUEL = [None]
 
 
 def api_etablissements(_q):
-    """Établissements proposés par l'assistant (route publique : informations publiques seulement)."""
-    return {"actif": settings.profil()["id"], "etablissements": [etablissements.public(p) for p in etablissements.liste()]}
+    """Établissements proposés par l'assistant, par université (route publique : informations publiques seulement)."""
+    return {"actif": settings.profil()["id"],
+            "universites": [{"id": u["id"], "nom": u["nom"],
+                             "composantes": [etablissements.public(p) for p in u["composantes"]]}
+                            for u in etablissements.universites()]}
 
 
 def api_me(_q):

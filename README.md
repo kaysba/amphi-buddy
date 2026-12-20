@@ -37,7 +37,7 @@ Une fenêtre noire s'ouvre : **laisse-la ouverte** tant que tu utilises le dashb
 
 Au premier lancement, un assistant en quatre étapes s'affiche. Seule la connexion (étape 2) est obligatoire.
 
-**Étape 1 : ton établissement.** Choisis l'établissement dont tu utilises les services : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails. Pour l'instant il n'y en a qu'un, déjà sélectionné ; d'autres arriveront plus tard. Ton choix n'est enregistré que quand ta connexion réussit.
+**Étape 1 : ton établissement.** Choisis ton université, puis ta composante (IUT, faculté…) dans deux listes : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails. Pour l'instant il n'y a que l'IUT Nice Côte d'Azur, déjà sélectionné ; d'autres composantes arriveront plus tard. Ton choix n'est enregistré que quand ta connexion réussit.
 
 ![Étape 1 de l'assistant : choix de l'établissement](docs/captures/etablissements/etablissement-1280-clair.png)
 
@@ -184,20 +184,23 @@ Un `MOODLE_URL` ou un `NOTES_URL` défini dans `config.py` l'emporte donc toujou
 
 #### Ajouter un établissement
 
-Tout ce qui est propre à un établissement (adresses, domaines, libellés, marque) est dans un **profil** : un fichier JSON de `sources/profils/`, sans code. Pour en ajouter un, écris `sources/profils/<identifiant>.json` (le nom du fichier est l'identifiant) sur le modèle de `unica-iut.json` :
+Tout ce qui est propre à un établissement (adresses, domaines, libellés, marque) est dans des fichiers JSON de `sources/profils/`, sans code, sur deux niveaux :
 
-| Champ | Rôle |
-|---|---|
-| `id`, `nom`, `nom_court` | identifiant, nom affiché, nom dans les messages (« Connexion UniCA refusée ») |
-| `marque` | titre et sous-titre en haut de la barre latérale |
-| `libelles` | « Compte UniCA », « Identifiant UniCA », exemple d'identifiant |
-| `services.connexion` | connexion (`cas`) |
-| `services.moodle` | `url` de Moodle |
-| `services.edt` | emploi du temps (`ade`) : `site` d'ADE et `domaine` accepté pour le lien d'export |
-| `services.notes` | passerelle de notes (`scodoc-passerelle`) : `url` |
-| `services.mail` | mail (`outlook`) : `domaine` des adresses étudiantes |
+- `sources/profils/<université>/universite.json` : ce que toute l'université partage ;
+- `sources/profils/<université>/<composante>.json` : une composante (IUT, faculté, école…), qui hérite de l'université.
 
-Un service absent n'existe pas pour l'établissement. Chaque `type` doit être connu de `sources/etablissements.py` ; un nouveau type de service demande d'écrire son connecteur et de l'ajouter à `TYPES`. Les URL sont en `https://`. Le test `tests/test_etablissements.py` vérifie tous les profils (champs obligatoires, URL, identifiants uniques). L'assistant propose alors l'établissement dans sa première étape.
+L'identifiant d'une composante est `<université>-<fichier>` : `unica/iut.json` donne `unica-iut`, la valeur du réglage `ETABLISSEMENT`. Modèles : `sources/profils/unica/`.
+
+| Fichier | Champ | Rôle |
+|---|---|---|
+| université | `id`, `nom`, `nom_court` | identifiant (= nom du dossier), nom affiché, nom dans les messages (« Connexion UniCA refusée ») |
+| université | `libelles` | « Compte UniCA », « Identifiant UniCA », exemple d'identifiant |
+| université | `services` | services communs : `connexion` (`cas`), `moodle` (`url`), `edt` (`ade` : `site` d'ADE et `domaine` accepté pour le lien d'export), `notes` (`scodoc-passerelle` : `url`), `mail` (`outlook` : `domaine` des adresses étudiantes) |
+| composante | `id`, `universite`, `nom` | identifiant, dossier de l'université, nom affiché dans la liste |
+| composante | `marque` | titre et sous-titre en haut de la barre latérale |
+| composante | `services` (facultatif) | ce qu'elle ajoute (par exemple `notes` pour un IUT), remplace ou retire avec `null` (une faculté sans passerelle de notes : `"notes": null`) |
+
+Un service absent n'existe pas pour la composante. Chaque `type` doit être connu de `sources/etablissements.py` ; un nouveau type de service demande d'écrire son connecteur et de l'ajouter à `TYPES`. Les URL sont en `https://`. Le test `tests/test_etablissements.py` vérifie tous les profils (champs obligatoires, URL, identifiants, nommage des fichiers, héritage). L'assistant propose ensuite la composante dans sa première étape.
 
 #### Jeton Moodle manuel (si la connexion automatique échoue)
 

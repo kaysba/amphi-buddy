@@ -10,7 +10,9 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -30,11 +32,10 @@ from tests.test_sso import FakeCAS, done  # noqa: E402
 
 UNICA = etablissements.obtenir("unica-iut")
 
-AUTRE = {
-    "id": "autre",
-    "nom": "Université d'Exemple · IUT d'Exemple",
+UNIV = {   # une université de test : tous ses services sont communs à ses composantes
+    "id": "exemple",
+    "nom": "Université d'Exemple",
     "nom_court": "Exemple",
-    "marque": {"titre": "IUT Exemple", "sous_titre": "BUT Réseaux"},
     "libelles": {"compte": "Compte Exemple", "identifiant": "Identifiant Exemple", "exemple_identifiant": "ex. jdupont"},
     "services": {
         "connexion": {"type": "cas"},
@@ -43,8 +44,24 @@ AUTRE = {
         "mail": {"type": "outlook", "domaine": "etu.autre.test"},
     },
 }
-SANS_EDT = {**copy.deepcopy(AUTRE), "id": "sans-edt", "services": {
-    "connexion": {"type": "cas"}, "moodle": {"type": "moodle", "url": "https://moodle.sans.test"}}}
+
+
+def comp(ident, nom="IUT d'Exemple", **services):
+    """Fichier de composante de l'université de test ; `services` : ceux qu'elle ajoute, remplace ou retire (None)."""
+    c = {"id": ident, "universite": "exemple", "nom": nom, "marque": {"titre": "IUT Exemple", "sous_titre": "BUT Réseaux"}}
+    if services:
+        c["services"] = services
+    return c
+
+
+def profil_de(c):
+    profils, pb = etablissements.assembler([UNIV], [c])
+    assert not pb, pb
+    return profils[c["id"]]
+
+
+AUTRE = profil_de(comp("autre"))
+SANS_EDT = profil_de(comp("sans-edt", "Faculté d'Exemple", edt=None, mail=None, notes=None))
 LIEN_AUTRE = "https://planning.edt.autre.test/jsp/custom/modules/plannings/anonymous_cal.jsp?data=abc"
 LIEN_UNICA = "https://edtweb.univ-cotedazur.fr/jsp/custom/modules/plannings/anonymous_cal.jsp?data=abc"
 
@@ -74,11 +91,14 @@ def varie(**changements):
 # ── 1. Les profils sont des données valides ──────────────────
 class ProfilsTest(unittest.TestCase):
     def test_profils_reels_valides(self):
-        lus = etablissements.lire_dossier()
-        self.assertTrue(lus)
-        self.assertEqual(etablissements.verifier_ensemble([p for _, p in lus]), [])
-        for fichier, p in lus:
-            self.assertEqual(p["id"], fichier, "le fichier porte l'identifiant du profil")
+        universites, composantes, pb = etablissements.lire_dossier()
+        self.assertEqual(pb, [], "nom des fichiers et identifiants")
+        self.assertTrue(universites and composantes)
+        profils, pb = etablissements.assembler(universites, composantes)
+        self.assertEqual(pb, [])
+        self.assertEqual(set(profils), set(etablissements.PROFILS))
+        for p in profils.values():
+            self.assertEqual(etablissements.verifier(p), [])
 
     def test_profil_par_defaut_present_et_complet(self):
         self.assertIsNotNone(etablissements.obtenir(etablissements.DEFAUT))
@@ -102,6 +122,8 @@ class ProfilsTest(unittest.TestCase):
             "libellé manquant": (varie(**{"libelles.compte": None}), "libelles.compte manquant"),
             "champ inconnu": (varie(couleur="rouge"), "champ inconnu"),
             "id invalide": (varie(id="UniCA iut"), "id manquant ou invalide"),
+            "université manquante": (varie(universite=None), "universite manquant"),
+            "composante manquante": (varie(composante=None), "composante manquant"),
             "url en http": (varie(**{"services.moodle.url": "http://lms.exemple.fr"}), "https://"),
             "url avec identifiants": (varie(**{"services.notes.url": "https://a:b@notes.exemple.fr"}), "https://"),
             "site hors du domaine": (varie(**{"services.edt.site": "https://edt.autre.example"}), "dans services.edt.domaine"),
@@ -118,8 +140,10 @@ class ProfilsTest(unittest.TestCase):
         self.assertTrue(etablissements.verifier("pas un objet"))
 
     def test_identifiants_uniques(self):
-        pb = etablissements.verifier_ensemble([UNICA, copy.deepcopy(UNICA)])
+        _, pb = etablissements.assembler([UNIV], [comp("a"), comp("a", "Autre IUT")])
         self.assertTrue(any("identifiant en double" in x for x in pb), pb)
+        _, pb = etablissements.assembler([UNIV, copy.deepcopy(UNIV)], [])
+        self.assertTrue(any("université en double" in x for x in pb), pb)
 
     def test_public_ne_donne_aucune_adresse_de_serveur(self):
         pub = etablissements.public(UNICA)
@@ -130,7 +154,10 @@ class ProfilsTest(unittest.TestCase):
         self.assertEqual(pub["services"]["edt"], {"type": "ade", "site": UNICA["services"]["edt"]["site"]})
         self.assertEqual(pub["services"]["mail"], {"type": "outlook", "domaine": "etu.unice.fr"})
         self.assertEqual(set(pub["services"]), set(UNICA["services"]))
-        self.assertEqual(set(pub), {"id", "nom", "nomCourt", "marque", "libelles", "services"})
+        self.assertEqual(set(pub), {"id", "nom", "nomCourt", "universite", "composante", "marque", "libelles", "services"})
+        self.assertEqual(pub["universite"], {"id": "unica", "nom": "Université Côte d'Azur"})
+        self.assertEqual(pub["composante"], "IUT Nice Côte d'Azur")
+        self.assertEqual(pub["nom"], "Université Côte d'Azur · IUT Nice Côte d'Azur")
 
     def test_service_absent_absent_du_public(self):
         self.assertNotIn("edt", etablissements.public(SANS_EDT)["services"])
@@ -144,6 +171,109 @@ class ProfilsTest(unittest.TestCase):
             self.assertIsNot(etablissements.valeur_option(UNICA, nom), etablissements.MANQUE)
         self.assertIs(etablissements.valeur_option(SANS_EDT, "NOTES_URL"), etablissements.MANQUE)
         self.assertIs(etablissements.valeur_option(UNICA, "PORT"), etablissements.MANQUE)
+
+
+# ── 1 bis. Une composante hérite des services de son université ──
+NOTES_IUT = {"type": "scodoc-passerelle", "url": "https://notes.autre.test"}
+
+
+class HeritageTest(unittest.TestCase):
+    def test_herite_des_services_de_l_universite(self):
+        p = profil_de(comp("exemple-iut", notes=NOTES_IUT))
+        self.assertEqual(p["services"]["moodle"], UNIV["services"]["moodle"])   # commun
+        self.assertEqual(p["services"]["mail"], UNIV["services"]["mail"])
+        self.assertEqual(p["services"]["notes"], NOTES_IUT)                     # propre à la composante
+        self.assertNotIn("notes", UNIV["services"])                             # l'université n'est pas modifiée
+        self.assertEqual(p["nom"], "Université d'Exemple · IUT d'Exemple")
+        self.assertEqual((p["universite"], p["composante"]), ({"id": "exemple", "nom": "Université d'Exemple"}, "IUT d'Exemple"))
+        self.assertEqual((p["nom_court"], p["libelles"]), ("Exemple", UNIV["libelles"]))
+        self.assertEqual(p["marque"]["titre"], "IUT Exemple")                   # la marque est celle de la composante
+
+    def test_un_service_declare_remplace_celui_de_l_universite(self):
+        edt = {"type": "ade", "domaine": "poly.autre.test", "site": "https://edt.poly.autre.test"}
+        p = profil_de(comp("exemple-poly", "Polytech Exemple", edt=edt))
+        self.assertEqual(p["services"]["edt"], edt)
+        self.assertEqual(p["services"]["moodle"], UNIV["services"]["moodle"])
+
+    def test_null_retire_un_service(self):
+        p = profil_de(comp("exemple-poly", "Polytech Exemple", notes=None, mail=None))
+        self.assertNotIn("mail", p["services"])
+        self.assertIn("edt", p["services"])
+        self.assertEqual(etablissements.adresse_mail(p, "jdupont"), "")
+
+    def test_composante_ou_universite_incorrecte(self):
+        profils, pb = etablissements.assembler([UNIV], [{**comp("x"), "universite": "inconnue"}])
+        self.assertEqual(profils, {})
+        self.assertTrue(any("université inconnue" in x for x in pb), pb)
+        sans_marque = comp("y")
+        del sans_marque["marque"]
+        profils, pb = etablissements.assembler([UNIV], [sans_marque, comp("z", services_en_trop=1)])
+        self.assertEqual(profils, {})
+        self.assertTrue(any("marque manquant" in x for x in pb), pb)
+        self.assertTrue(any("service inconnu" in x for x in pb), pb)
+        _, pb = etablissements.assembler([{**UNIV, "nom_court": ""}], [])
+        self.assertTrue(any("nom_court manquant" in x for x in pb), pb)
+
+    def test_services_obligatoires_apres_fusion(self):
+        sans_moodle = {**UNIV, "services": {"connexion": {"type": "cas"}}}
+        _, pb = etablissements.assembler([sans_moodle], [comp("a")])
+        self.assertTrue(any("service obligatoire absent : moodle" in x for x in pb), pb)
+        moodle = {"type": "moodle", "url": "https://moodle.propre.test"}
+        profils, pb = etablissements.assembler([sans_moodle], [comp("a", moodle=moodle)])     # la composante le fournit
+        self.assertEqual(pb, [])
+        _, pb = etablissements.assembler([UNIV], [comp("b", moodle=None)])                    # ou le retire : refusé
+        self.assertTrue(any("service obligatoire absent : moodle" in x for x in pb), pb)
+
+    def test_un_service_mal_forme_de_la_composante_est_refuse(self):
+        _, pb = etablissements.assembler([UNIV], [comp("a", notes={"type": "scodoc-passerelle", "url": "http://x.test"})])
+        self.assertTrue(any("https://" in x for x in pb), pb)
+        _, pb = etablissements.assembler([UNIV], [comp("a", notes="oui")])
+        self.assertTrue(any("objet attendu" in x for x in pb), pb)
+
+    def test_regroupement_par_universite(self):
+        p = mock.patch.dict(etablissements.PROFILS, {"autre": AUTRE, "sans-edt": SANS_EDT})
+        p.start()
+        self.addCleanup(p.stop)
+        groupes = {g["id"]: [c["id"] for c in g["composantes"]] for g in etablissements.universites()}
+        self.assertEqual(groupes, {"unica": ["unica-iut"], "exemple": ["sans-edt", "autre"]})   # triées par nom de composante
+        self.assertEqual([g["id"] for g in etablissements.universites()], ["unica", "exemple"])  # triées par nom
+
+
+class NommageDesFichiersTest(unittest.TestCase):
+    """sources/profils/<université>/universite.json et <composante>.json : l'id se déduit du dossier et du fichier."""
+
+    def ecrire(self, dossier, fichiers):
+        racine = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, racine, True)
+        for chemin, contenu in fichiers.items():
+            cible = os.path.join(racine, dossier, chemin) if dossier else os.path.join(racine, chemin)
+            os.makedirs(os.path.dirname(cible), exist_ok=True)
+            with open(cible, "w", encoding="utf-8") as f:
+                f.write(contenu if isinstance(contenu, str) else json.dumps(contenu))
+        return racine
+
+    def test_bon_nommage(self):
+        racine = self.ecrire("exemple", {"universite.json": UNIV, "iut.json": comp("exemple-iut")})
+        universites, composantes, pb = etablissements.lire_dossier(racine)
+        self.assertEqual((pb, len(universites), len(composantes)), ([], 1, 1))
+
+    def test_nommage_incorrect(self):
+        racine = self.ecrire("exemple", {
+            "universite.json": {**UNIV, "id": "autre"},                          # l'id n'est pas celui du dossier
+            "iut.json": comp("exemple-autre"),                                    # l'id n'est pas dossier-fichier
+            "fac.json": {**comp("exemple-fac"), "universite": "ailleurs"},        # mauvaise université
+            "casse.json": "{pas du json",
+        })
+        racine_nue = self.ecrire(None, {"racine.json": comp("x"), "vide/notes.txt": "x"})
+        _, _, pb = etablissements.lire_dossier(racine)
+        texte = "\n".join(pb)
+        for morceau in ("universite.json : l'id doit être « exemple »", "iut.json : l'id doit être « exemple-iut »",
+                        "fac.json : universite doit être « exemple »", "casse.json : JSON illisible"):
+            self.assertIn(morceau, texte)
+        _, _, pb = etablissements.lire_dossier(racine_nue)
+        texte = "\n".join(pb)
+        self.assertIn("racine.json : un profil va dans le dossier de son université", texte)
+        self.assertIn("vide/ : universite.json manquant", texte)
 
 
 class SansDonneesEnDurTest(unittest.TestCase):
@@ -307,9 +437,12 @@ class RoutesEtablissementsTest(unittest.TestCase):
         st, d = self.req("GET", "/api/etablissements")
         self.assertEqual(st, 200, d)
         self.assertEqual(d["actif"], "unica-iut")
-        self.assertEqual([e["id"] for e in d["etablissements"]], [p["id"] for p in etablissements.liste()])
-        e = d["etablissements"][0]
+        self.assertEqual([u["id"] for u in d["universites"]], ["unica"])
+        self.assertEqual(d["universites"][0]["nom"], "Université Côte d'Azur")
+        self.assertEqual([c["id"] for c in d["universites"][0]["composantes"]], ["unica-iut"])
+        e = d["universites"][0]["composantes"][0]
         self.assertEqual(e["nom"], UNICA["nom"])
+        self.assertEqual(e["composante"], "IUT Nice Côte d'Azur")
         self.assertEqual(e["libelles"]["compte"], "Compte UniCA")
         texte = json.dumps(d)
         for secret in ("lms.univ-cotedazur.fr", "iut-notes", "/2026"):
@@ -318,7 +451,8 @@ class RoutesEtablissementsTest(unittest.TestCase):
     def test_liste_avec_plusieurs_etablissements(self):
         avec_profils(self)
         st, d = self.req("GET", "/api/etablissements")
-        self.assertEqual({e["id"] for e in d["etablissements"]}, {"unica-iut", "autre", "sans-edt"})
+        self.assertEqual({u["id"]: {c["id"] for c in u["composantes"]} for u in d["universites"]},
+                         {"unica": {"unica-iut"}, "exemple": {"autre", "sans-edt"}})
         st, me = self.req("GET", "/api/me")
         self.assertTrue(me["autresEtablissements"])
 

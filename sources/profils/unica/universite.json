@@ -1,8 +1,7 @@
 {
-  "id": "unica-iut",
-  "nom": "Université Côte d'Azur · IUT Nice Côte d'Azur",
+  "id": "unica",
+  "nom": "Université Côte d'Azur",
   "nom_court": "UniCA",
-  "marque": { "titre": "IUT Nice", "sous_titre": "BUT Informatique" },
   "libelles": {
     "compte": "Compte UniCA",
     "identifiant": "Identifiant UniCA",
@@ -12,7 +11,6 @@
     "connexion": { "type": "cas" },
     "moodle": { "type": "moodle", "url": "https://lms.univ-cotedazur.fr/2026" },
     "edt": { "type": "ade", "domaine": "univ-cotedazur.fr", "site": "https://edtweb.univ-cotedazur.fr" },
-    "notes": { "type": "scodoc-passerelle", "url": "https://iut-notes.unice.fr" },
     "mail": { "type": "outlook", "domaine": "etu.unice.fr" }
   }
 }

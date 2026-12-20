@@ -26,18 +26,13 @@
 .wiz-body .lead { margin: 0 0 20px; color: var(--ink-2); }
 .wiz-body .hint { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--muted); }
 .wiz-body .note { margin: 16px 0 0; font-size: var(--fs-sm); color: var(--muted); }
-/* Choix de l'établissement : cartes à radio native (la radio reste atteignable au clavier, mais invisible) */
-.choices { border: 0; margin: 0 0 var(--s3); padding: 0; min-width: 0; }
-.wizard .choice { position: relative; margin: 0 0 var(--s2); cursor: pointer; }
-.wizard .choice input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; padding: 0; }
-.choice-card { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--field); border-radius: var(--r-sm); background: var(--surface); }
-.choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.choice-text b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.choice-text small { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
-.choice-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--field); color: transparent; }
-.choice input:checked + .choice-card { border-color: var(--blue); background: var(--blue-tint); }
-.choice input:checked + .choice-card .choice-mark { border-color: var(--blue); background: var(--blue); color: var(--on-accent); }
-.choice input:focus-visible + .choice-card { outline: 2px solid var(--blue); outline-offset: 2px; }
+/* Choix de l'établissement : deux listes (université, composante) et les services de la composante choisie */
+.wizard select {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; font-weight: 400; color: var(--ink);
+  border: 1px solid var(--field); border-radius: var(--r-sm); background: var(--surface);
+}
+.wiz-body .etab-services { margin: 2px 0 var(--s4); font-size: var(--fs-sm); color: var(--ink-2); }
+.wiz-body .etab-services:empty { display: none; }
 .wiz-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .wiz-foot .btn.primary { padding: 9px 20px; }
 .wiz-foot .btn.ghost { color: var(--muted); }
