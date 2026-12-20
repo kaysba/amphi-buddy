@@ -1,0 +1,26 @@
+name: Tests
+
+# À chaque push et à chaque pull request : toute la suite, sous Linux, Windows et macOS.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Node sert aux tests des modules JavaScript (simulateur de notes, code de cours) : déjà présent sur les runners.
+      - name: Tests
+        run: python -m unittest discover tests -v

@@ -8,7 +8,59 @@ Tout tourne **sur ton ordinateur**. Rien n'est envoyé ailleurs que vers Moodle,
 
 ---
 
-## Installer en 4 étapes (aucune connaissance en code nécessaire)
+## Installation
+
+Amphi Buddy est une vraie application : tu la télécharges, tu double-cliques, elle s'ouvre dans ton navigateur. Pas de fenêtre noire, pas besoin d'installer Python. Elle ne tourne qu'en un seul exemplaire (un deuxième double-clic rouvre simplement le premier), et on la quitte depuis **Réglages → Quitter Amphi Buddy**.
+
+1. Va sur la page **[Releases](https://github.com/kaysba/amphi-buddy/releases)** et télécharge le fichier de ton système, dans la dernière version :
+   - Windows : `Amphi-Buddy-…-Windows.zip`
+   - macOS : `Amphi-Buddy-…-macOS.zip` (Mac avec puce Apple ; sur un Mac Intel, passe par [l'installation depuis les sources](#installer-depuis-les-sources-avec-python))
+   - Linux : `Amphi-Buddy-…-Linux.tar.gz`
+2. Décompresse l'archive dans un dossier à toi (Documents, Applications…). Ne lance pas l'exe depuis l'archive ouverte.
+3. Lance-la :
+   - **Windows** : ouvre le dossier `amphi-buddy` et double-clique `amphi-buddy.exe`.
+   - **macOS** : double-clique `Amphi Buddy.app`.
+   - **Linux** : `chmod +x amphi-buddy/amphi-buddy` (une seule fois), puis `./amphi-buddy/amphi-buddy`.
+4. Suis l'assistant (voir [plus bas](#4-suivre-lassistant)). Pour la lancer ensuite sans rouvrir le dossier : **Réglages → Créer un raccourci sur le bureau** (bureau et menu des applications).
+
+### Premier lancement : les avertissements du système
+
+L'application n'est pas **signée** (une signature coûte plusieurs centaines d'euros par an) : Windows et macOS se méfient donc des applications qu'ils ne connaissent pas. Ce n'est pas un signe de virus, mais vérifie que tu l'as bien téléchargée depuis la page Releases de ce dépôt.
+
+- **Windows, « Windows a protégé votre ordinateur » (SmartScreen)** : clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. Il ne le redemande plus ensuite. Si le fichier a été bloqué à l'extraction : clic droit sur le `.zip` téléchargé → **Propriétés** → coche **Débloquer** → OK, puis décompresse de nouveau.
+- **macOS, « ne peut pas être ouvert car son développeur ne peut pas être vérifié »** : clic droit (ou Ctrl + clic) sur `Amphi Buddy.app` → **Ouvrir** → **Ouvrir**. Si macOS la déclare « endommagée », ouvre le Terminal et tape `xattr -dr com.apple.quarantine "/chemin/vers/Amphi Buddy.app"`, puis relance.
+- **Linux** : si rien ne se lance, c'est presque toujours le droit d'exécution : `chmod +x amphi-buddy/amphi-buddy`.
+
+### Mon antivirus signale le fichier (faux positif)
+
+Les applications Python empaquetées sont parfois prises à tort pour des virus, surtout quand elles sont récentes et peu téléchargées. Ce qu'il faut faire :
+
+1. Vérifie que le fichier vient bien de la page Releases de ce dépôt.
+2. Ajoute le dossier `amphi-buddy` aux exclusions de ton antivirus (Windows : *Sécurité Windows → Protection contre les virus → Gérer les paramètres → Exclusions*), ou restaure-le depuis la quarantaine.
+3. Signale le faux positif à l'éditeur de l'antivirus (Microsoft : <https://www.microsoft.com/wdsi/filesubmission>) : c'est ce qui le corrige pour tout le monde.
+4. Si tu préfères ne rien exécuter de précompilé : tout le code est dans ce dépôt, et l'[installation depuis les sources](#installer-depuis-les-sources-avec-python) donne exactement le même programme.
+
+### Où sont mes données ?
+
+Réglages, jetons de session et journal sont dans un dossier à toi, qui ne change pas quand tu mets à jour l'application :
+
+| Système | Dossier |
+|---|---|
+| Windows | `%APPDATA%\Amphi Buddy` |
+| macOS | `~/Library/Application Support/Amphi Buddy` |
+| Linux | `$XDG_DATA_HOME/amphi-buddy`, sinon `~/.local/share/amphi-buddy` |
+
+- **Mettre à jour** : télécharge la nouvelle version et remplace l'ancien dossier. Tes réglages sont conservés.
+- **Journal** : `amphi-buddy.log` dans ce dossier (rotation automatique). Il ne contient jamais de mot de passe, de jeton ni de lien personnel. Joins-le si tu signales un problème.
+- **Tout effacer** : **Réglages → Tout effacer de cet ordinateur**.
+- **Désinstaller** : supprime le dossier de l'application, le raccourci, et le dossier de données ci-dessus.
+- `config.py` (facultatif, options avancées) : dans le dossier de données avec l'application ; à côté de `dashboard.py` avec les sources.
+
+---
+
+## Installer depuis les sources (avec Python)
+
+C'est le même programme que l'application, lancé par Python : utile sur un Mac Intel, pour lire le code ou le modifier. **Aucune connaissance en code nécessaire** : quatre étapes.
 
 ### 1. Télécharger Amphi Buddy
 
@@ -91,7 +143,7 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans
 ### Connexion et « Se souvenir de moi »
 
 - **Sans « Se souvenir de moi »** : la session reste en mémoire et s'efface à l'arrêt. Au prochain lancement, il faudra te reconnecter.
-- **Avec « Se souvenir de moi »** : une session Moodle et Outlook est gardée dans `.cache/` pour ne pas te reconnecter. **Ton mot de passe n'est jamais enregistré**, seulement des jetons d'accès.
+- **Avec « Se souvenir de moi »** : une session Moodle et Outlook est gardée dans [ton dossier de données](#où-sont-mes-données-) pour ne pas te reconnecter. **Ton mot de passe n'est jamais enregistré**, seulement des jetons d'accès.
 - **Se déconnecter** efface la session et les jetons, mais **garde tes réglages** (lien ADE, couleurs…) : tu les retrouves à la connexion suivante.
 
 À la connexion, le dashboard passe par le CAS de l'université, récupère un **jeton Moodle** (le même que l'app mobile Moodle), puis n'utilise plus que ce jeton.
@@ -140,10 +192,12 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 ## Sécurité
 
 - Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes qui ne viennent pas de `localhost`.
-- Tes réglages sont dans `.cache/settings.json` (lien ADE, adresse mail, couleurs, cours masqués, thème, options avancées), lisible par toi seul. **Jamais ton mot de passe.** Les jetons Moodle et Outlook sont aussi dans `.cache/`.
-- Le lien ADE contient un jeton personnel : la page ne l'affiche jamais en entier. Ne partage pas le dossier `.cache/` ni des captures où il apparaîtrait.
-- `.cache/` et `config.py` sont dans `.gitignore`. Si tu modifies le code, vérifie avec `git status` avant chaque push.
-- Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (ou supprime le dossier `.cache/`).
+- Tes réglages sont dans `settings.json`, dans [ton dossier de données](#où-sont-mes-données-) (lien ADE, adresse mail, couleurs, cours masqués, thème, options avancées), lisible par toi seul. **Jamais ton mot de passe.** Les jetons Moodle et Outlook y sont aussi.
+- Le lien ADE contient un jeton personnel : la page ne l'affiche jamais en entier, et le journal (`amphi-buddy.log`) masque les jetons, clés et liens personnels. Ne partage pas ton dossier de données ni des captures où ils apparaîtraient.
+- Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
+- Les routes qui arrêtent l'application ou créent un raccourci (`/api/quit`, `/api/raccourci`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
+- Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal et ton `config.py`).
+- **Ancienne installation** : si tu utilisais les sources avec un dossier `.cache/`, il est déplacé une seule fois vers le dossier de données au premier lancement (noté dans le journal). Rien à refaire.
 
 ## Dépannage
 
@@ -156,7 +210,8 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | « Ce lien ne renvoie pas d'emploi du temps » | Régénère le lien d'export dans ADE et colle-le dans **Réglages → Emploi du temps → Changer**. |
 | « Microsoft a refusé » / `AADSTS…` | L'université bloque peut-être l'application. Signale-le avec le code d'erreur. |
 | Le tri CM/TD/TP se trompe | Il se base sur les noms (« TD3 », « TP », « Annales »…). Les règles sont dans `sources/moodle.py` (`CAT_RULES`). |
-| « Le port 8765 est déjà utilisé » | Le dashboard tourne sans doute déjà : ouvre `http://localhost:8765`. Sinon, change le port dans **Réglages → Avancé** (ou lance avec `--port 8800`). |
+| « Le port 8765 est utilisé par un autre programme » | Amphi Buddy affiche ce message dans une page du navigateur. Ferme l'autre programme, ou change de port : `--port 8800` au lancement, ou `PORT = 8800` dans `config.py`. (Si c'est Amphi Buddy lui-même qui tourne déjà, il rouvre simplement sa page.) |
+| Rien ne s'affiche au double-clic de l'application | Regarde `amphi-buddy.log` dans [ton dossier de données](#où-sont-mes-données-) et signale l'erreur. Une page d'erreur doit s'ouvrir dans le navigateur ; sinon, vérifie que l'antivirus ne l'a pas mise en quarantaine. |
 
 ---
 
@@ -172,17 +227,19 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | `--demo --setup` | L'assistant de premier lancement, en démo (le lien ADE fictif est accepté). |
 | `--no-browser` | N'ouvre pas le navigateur. |
 | `--port 8800` | Port pour ce lancement seulement. |
-| `--verbose` | Affiche chaque requête dans la console. |
+| `--verbose` | Journal détaillé : chaque requête (sans clés ni jetons) dans la console et dans `amphi-buddy.log`. |
+| `--raccourci` | Crée le raccourci du bureau et du menu des applications (comme le bouton de Réglages), puis quitte. |
+| `--version` | Affiche le numéro de version. |
 
 ### `config.py` (facultatif)
 
 Tu n'en as **pas besoin** : tout se règle dans la page. `config.py` sert aux options avancées qui n'ont pas de place dans Réglages (`MOODLE_TOKEN`, `MAIL_NOMBRE`, `UPLOAD_MAX`, `OUVRIR_NAVIGATEUR`, `COULEURS_SECOURS`…). Il peut aussi remplacer l'adresse de Moodle ou des notes donnée par le profil de l'établissement (`MOODLE_URL`, `NOTES_URL`), ou fixer l'établissement (`ETABLISSEMENT = "unica-iut"`).
 
-`config-exemple.py` documente toutes ces options ; le dashboard ne le lit pas. Pour en changer une, crée un fichier `config.py` à côté de `dashboard.py` et recopie-y seulement les lignes voulues.
+`config-exemple.py` documente toutes ces options ; le dashboard ne le lit pas. Pour en changer une, crée un fichier `config.py` et recopie-y seulement les lignes voulues. Il va **à côté de `dashboard.py`** avec les sources, et **dans [le dossier de données](#où-sont-mes-données-)** avec l'application (c'est là que l'exe le cherche).
 
 Pour chaque option, le dashboard prend dans l'ordre :
 
-1. le réglage fait dans la page (`.cache/settings.json`) ;
+1. le réglage fait dans la page (`settings.json`, dans le dossier de données) ;
 2. sinon `config.py`, s'il existe ;
 3. sinon le profil de l'établissement (`sources/profils/`) : adresses de Moodle et des notes ;
 4. sinon la valeur par défaut (`sources/defaults.py`).
@@ -226,5 +283,27 @@ Dans `MATIERES`, chaque `motif` est une expression régulière **sans accents ni
 ```bash
 python3 -m unittest discover tests
 ```
+
+Ils tournent sans rien écrire chez toi : sous `unittest`, le dossier de données est un dossier temporaire (variable `AMPHI_BUDDY_DATA`, que tu peux aussi définir pour essayer l'application sans toucher à tes vrais réglages). La même suite passe à chaque push sous Linux, Windows et macOS (`.github/workflows/tests.yml`).
+
+### Construire l'exe
+
+Réservé à qui publie l'application. L'application elle-même n'a aucune dépendance (bibliothèque standard) ; seuls les outils de construction en ont, listés dans `requirements-build.txt`.
+
+```bash
+python -m venv .venv-build
+.venv-build/bin/pip install -r requirements-build.txt        # Windows : .venv-build\Scripts\pip
+.venv-build/bin/pyinstaller amphi-buddy.spec --noconfirm       # → dist/amphi-buddy/ (Windows, Linux) ou dist/Amphi Buddy.app (macOS)
+.venv-build/bin/python outils/verifier_exe.py dist/amphi-buddy/amphi-buddy --version 1.0.0   # démarre en démo, /api/ping, /api/quit
+.venv-build/bin/python outils/empaqueter.py                     # → dist/Amphi-Buddy-<version>-<système>.zip ou .tar.gz
+```
+
+- **Un dossier, pas un seul fichier.** Un exe unique se décompresse dans un dossier temporaire à chaque lancement : 1,6 s de démarrage contre 0,6 s sous Windows, et c'est le comportement que les antivirus jugent suspect. Le dossier est publié en archive, donc un seul fichier à télécharger. `AMPHI_UN_FICHIER=1 pyinstaller amphi-buddy.spec` produit tout de même un exe unique.
+- **Pas de console** sous Windows et macOS. Les erreurs vont dans `amphi-buddy.log` et, au démarrage, dans une page ouverte dans le navigateur.
+- **Chemins** : tout fichier embarqué (`web/`, `sources/profils/`, `assets/`) est retrouvé par `sources/chemins.py` (`ressource()`), qui gère le mode exe (`sys._MEIPASS`) et le mode sources.
+- **Icônes** : `python outils/generer_icones.py` (Pillow) régénère `assets/` à partir de la marque ; les fichiers générés sont commités.
+- **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives).
+- **Publier** : change `__version__`, commite, puis **toi** crée le tag : `git tag v1.1.0 && git push origin v1.1.0`. Le workflow `.github/workflows/publier.yml` teste, construit les trois systèmes, vérifie chaque exe (`verifier_exe.py`) et attache les archives à une Release **en brouillon** ; relis-la et publie-la sur GitHub. Il refuse un tag qui ne correspond pas à `__version__`.
+- Les exe ne sont pas signés (Windows : SmartScreen ; macOS : Gatekeeper). Ils ne sont pas non plus notarisés ; le build macOS est celui d'un runner Apple Silicon.
 
 `tests/fixtures/notes_reel_anonyme.json` est une vraie réponse anonymisée de la passerelle de notes : elle est ignorée par git, ne la partage pas (les tests qui en ont besoin sont sautés sans elle).

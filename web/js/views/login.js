@@ -4,6 +4,7 @@ import { $, esc, main } from "../core/dom.js";
 import { emit } from "../core/events.js";
 import { state } from "../core/state.js";
 import { marqueHTML, profil } from "../core/etablissement.js";
+import { quitter } from "../features/appli/bureau.js";
 
 export const brandHTML = () => `<div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span translate="no">${marqueHTML()}</span></div>`;
 
@@ -49,8 +50,10 @@ export function showLogin(message) {
     ${accountFields(state.me)}
     <button class="btn primary" type="submit">Se connecter</button>
     <p class="note">${PW_NOTE} Après un redémarrage, les notes te redemanderont ton mot de passe.</p>
+    <p class="note"><button class="linkish" type="button" id="quit">Quitter Amphi Buddy</button></p>
   </form>`;
   const f = $("#login");
   (f.login.value ? f.password : f.login).focus();
   bindAccount(f, "Se connecter", () => emit("logged-in"));
+  $("#quit").addEventListener("click", quitter);
 }

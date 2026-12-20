@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 tests/fixtures/*reel*
 .claude/skills/
+
+build/
+dist/
+.venv-build/

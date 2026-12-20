@@ -23,7 +23,9 @@ import os
 import re
 import urllib.parse
 
-DOSSIER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profils")
+from . import chemins
+
+DOSSIER = chemins.ressource("sources", "profils")
 DEFAUT = "unica-iut"
 
 # Service -> types de connecteur connus.

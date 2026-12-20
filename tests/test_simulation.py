@@ -356,7 +356,7 @@ console.error(JSON.stringify({ ues: c.ues, generale: c.generale, ajout: r.module
 """
             with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
                 f.write(script)
-            res = subprocess.run(["node", "t.mjs"], cwd=d, capture_output=True, text=True, timeout=30)
+            res = subprocess.run(["node", "t.mjs"], cwd=d, capture_output=True, encoding="utf-8", timeout=30)
         self.assertEqual(res.returncode, 0, res.stderr)
         js = json.loads(res.stdout)
         aj = json.loads(res.stderr)

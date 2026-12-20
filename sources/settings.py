@@ -1,7 +1,7 @@
 """Options du dashboard : une seule fonction, opt("NOM").
 
 Ordre de priorité pour chaque option :
-  1. les réglages faits dans la page (.cache/settings.json) ;
+  1. les réglages faits dans la page (settings.json, dans le dossier de données : sources/chemins.py) ;
   2. config.py, s'il existe (utilisateurs avancés, anciennes installations) ;
   3. le profil de l'établissement choisi (réglage ETABLISSEMENT, sources/profils/) ;
   4. les valeurs par défaut (sources/defaults.py).
@@ -21,8 +21,9 @@ import sys
 import threading
 import urllib.parse
 
-from . import common, etablissements
+from . import chemins, common, etablissements
 from .defaults import DEFAULTS
+from .journal import LOG
 
 FICHIER = "settings.json"
 
@@ -64,8 +65,7 @@ def _profil_de(ident):
     if p is None:
         if ident not in _avertis:
             _avertis.add(ident)
-            print(f"[réglages] établissement {str(ident)[:60]!r} inconnu : profil {etablissements.DEFAUT} utilisé.",
-                  file=sys.stderr)
+            LOG.warning("[réglages] établissement %r inconnu : profil %s utilisé.", str(ident)[:60], etablissements.DEFAUT)
         p = etablissements.obtenir(etablissements.DEFAUT)
     return p
 
@@ -106,7 +106,10 @@ def _profil_cible(reglages):
 
 
 def charger_config():
-    """Importe config.py s'il existe. Sans lui, le dashboard démarre avec les valeurs par défaut."""
+    """Importe config.py s'il existe. Sans lui, le dashboard démarre avec les valeurs par défaut.
+    Mode sources : à côté de dashboard.py. Mode exe : dans le dossier de données (chemins.dossier_config)."""
+    if chemins.gelee() and chemins.dossier_config() not in sys.path:
+        sys.path.append(chemins.dossier_config())
     try:
         import config as module  # noqa: PLC0415
     except ModuleNotFoundError as e:
@@ -142,14 +145,14 @@ def charger(memoire_seule=False):
         except FileNotFoundError:
             data = {}
         except (OSError, ValueError) as e:
-            print(f"[réglages] {FICHIER} illisible, ignoré : {e}", file=sys.stderr)
+            LOG.warning("[réglages] %s illisible, ignoré : %s", FICHIER, e)
             data = {}
     propres = {}
     for nom, valeur in _etablissement_d_abord(data.items() if isinstance(data, dict) else []):
         try:
             propres[nom] = valider(nom, valeur, _profil_cible(propres) if nom == "ADE_ICAL_URL" else None)
         except ReglageInvalide as e:
-            print(f"[réglages] {nom} ignoré : {e}", file=sys.stderr)
+            LOG.warning("[réglages] %s ignoré : %s", nom, e)
     with _lock:
         _reglages = propres
 

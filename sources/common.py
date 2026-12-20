@@ -10,12 +10,14 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+from sources import chemins
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE_DIR = os.path.join(BASE_DIR, ".cache")
-os.makedirs(CACHE_DIR, exist_ok=True)
+# Dossier de données de l'utilisateur (voir sources/chemins.py). Créé au démarrage par chemins.preparer(), pas à l'import :
+# importer ce module (tests, outils) ne touche jamais au disque.
+CACHE_DIR = chemins.dossier_donnees()
 
 
 class SourceError(Exception):
@@ -34,7 +36,7 @@ def load_secret(name):
 
 def ecrire_prive(path, texte):
     """Écrit un fichier lisible par toi seul (chmod 600), sans jamais laisser de fichier à moitié écrit.
-    Recrée .cache/ s'il a été effacé."""
+    Recrée le dossier de données s'il a été effacé."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f"{path}.{os.getpid()}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

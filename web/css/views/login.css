@@ -19,3 +19,4 @@
   .login.panel { padding-top: var(--s8); }
   .login .brand { display: flex; }
 }
+.login .linkish { padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-sm); cursor: pointer; }

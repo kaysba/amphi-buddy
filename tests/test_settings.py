@@ -1,6 +1,6 @@
-"""Réglages de la page (.cache/settings.json), assistant de premier lancement et page Réglages.
+"""Réglages de la page (settings.json), assistant de premier lancement et page Réglages.
 
-Rien ne touche au vrai dossier .cache/ ni au vrai config.py : chaque test travaille dans un dossier temporaire.
+Rien ne touche au vrai dossier de données ni au vrai config.py : chaque test travaille dans un dossier temporaire.
 """
 import contextlib
 import datetime as dt
@@ -61,7 +61,7 @@ def free_port():
 
 
 class DossierCache(unittest.TestCase):
-    """.cache/ dans un dossier temporaire, settings.json relu depuis là."""
+    """Dossier de données dans un dossier temporaire, settings.json relu depuis là."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -442,7 +442,7 @@ class ProfilMoodleTest(unittest.TestCase):
             self.assertEqual(m.profile_mail(), "")
 
 
-# ── 7. Lancement pour de vrai, dans un dossier sans config.py ni .cache/ ──
+# ── 7. Lancement pour de vrai, dans un dossier sans config.py ni dossier de données ──
 class LancementTest(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -454,8 +454,9 @@ class LancementTest(unittest.TestCase):
 
     def lancer(self, *args):
         port = free_port()
+        env = {**os.environ, "AMPHI_BUDDY_DATA": os.path.join(self.d, "donnees")}     # jamais le vrai dossier de données
         proc = subprocess.Popen([sys.executable, "dashboard.py", "--no-browser", "--port", str(port), *args],
-                                cwd=self.d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                cwd=self.d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
         for _ in range(100):
@@ -507,7 +508,7 @@ class LancementTest(unittest.TestCase):
         self.assertEqual(st, 200)
         proc.kill()
         proc.communicate()
-        self.assertFalse(os.path.exists(os.path.join(self.d, ".cache", "settings.json")))   # la démo n'écrit rien
+        self.assertFalse(os.path.exists(os.path.join(self.d, "donnees")))   # la démo n'écrit rien (ni dossier, ni journal)
 
 
 if __name__ == "__main__":
