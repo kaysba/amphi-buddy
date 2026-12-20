@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from .common import (Session, SourceError, delete_secret, http_get, http_post_json,
                      http_post_multipart, load_secret, save_secret)
 from .sso import cas_login
-from .settings import opt
+from .settings import opt, refus_connexion
 
 TOKEN_FILE = "moodle_token.json"
 STATUS_FILE = "assign_status.json"
@@ -74,7 +74,7 @@ class Moodle:
                     r"authCAS|auth/cas|auth/shibboleth|auth/oauth2/login|auth/saml2|auth/oidc", l)), None)
 
         cas_login(s, self.base + "/login/index.php", self.login, self.password, on_site, follow_link=sso_link,
-                  refused="Connexion UniCA refusée : vérifie ton identifiant et ton mot de passe. "
+                  refused=refus_connexion() + " "
                           "Si tu as la double authentification, utilise MOODLE_TOKEN dans config.py (voir README, « Pour aller plus loin »).")
 
         # Vérification + jeton mobile

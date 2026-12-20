@@ -1,0 +1,16 @@
+{
+  "id": "unica",
+  "nom": "Université Côte d'Azur",
+  "nom_court": "UniCA",
+  "libelles": {
+    "compte": "Compte UniCA",
+    "identifiant": "Identifiant UniCA",
+    "exemple_identifiant": "ex. ab123456"
+  },
+  "services": {
+    "connexion": { "type": "cas" },
+    "moodle": { "type": "moodle", "url": "https://lms.univ-cotedazur.fr/2026" },
+    "edt": { "type": "ade", "domaine": "univ-cotedazur.fr", "site": "https://edtweb.univ-cotedazur.fr" },
+    "mail": { "type": "outlook", "domaine": "etu.unice.fr" }
+  }
+}

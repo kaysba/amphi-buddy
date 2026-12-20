@@ -3,17 +3,20 @@ import { postJSON, refreshMe } from "../core/api.js";
 import { $, esc, main } from "../core/dom.js";
 import { emit } from "../core/events.js";
 import { state } from "../core/state.js";
+import { marqueHTML, profil } from "../core/etablissement.js";
 
-export const brandHTML = '<div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span translate="no">IUT Nice<small>BUT Informatique</small></span></div>';
+export const brandHTML = () => `<div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span translate="no">${marqueHTML()}</span></div>`;
 
 export function accountFields(me) {
-  return `<label>Identifiant UniCA<input name="login" value="${esc(me.login || "")}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. ab123456" required></label>
+  const lib = profil().libelles;
+  return `<label>${esc(lib.identifiant)}<input name="login" value="${esc(me.login || "")}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${esc(lib.exempleIdentifiant)}" required></label>
     <label>Mot de passe<input name="password" type="password" autocomplete="current-password"></label>
     <label class="remember"><input name="remember" type="checkbox"> Se souvenir de moi</label>`;
 }
 
 // Connexion Moodle + Notes. onOk est appelé une fois connecté (après relecture de /api/me).
-export function bindAccount(form, label, onOk) {
+// extra() ajoute des champs à l'envoi : l'assistant y met l'établissement choisi.
+export function bindAccount(form, label, onOk, extra = () => ({})) {
   const btn = $("button[type=submit]", form), msg = $(".msg", form);
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -21,7 +24,7 @@ export function bindAccount(form, label, onOk) {
     btn.textContent = "Connexion à Moodle…";
     msg.textContent = "";
     try {
-      await postJSON("/api/login", { login: form.login.value, password: form.password.value, remember: form.remember.checked });
+      await postJSON("/api/login", { login: form.login.value, password: form.password.value, remember: form.remember.checked, ...extra() });
       form.password.value = "";
       await refreshMe();
       onOk();
@@ -39,7 +42,7 @@ export const PW_NOTE = "Ton mot de passe n'est jamais enregistré. « Se souveni
 export function showLogin(message) {
   document.body.classList.add("locked");
   main.innerHTML = `<form class="panel login" id="login" autocomplete="off">
-    ${brandHTML}
+    ${brandHTML()}
     <h1>Connexion</h1>
     <p>Avec ton compte de l'université.</p>
     <div class="msg" role="alert">${esc(message || "")}</div>

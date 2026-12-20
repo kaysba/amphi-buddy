@@ -3,13 +3,16 @@
 Ordre de priorité pour chaque option :
   1. les réglages faits dans la page (.cache/settings.json) ;
   2. config.py, s'il existe (utilisateurs avancés, anciennes installations) ;
-  3. les valeurs par défaut (sources/defaults.py).
+  3. le profil de l'établissement choisi (réglage ETABLISSEMENT, sources/profils/) ;
+  4. les valeurs par défaut (sources/defaults.py).
 
 settings.json ne contient que des réglages (lien ADE, adresse mail, couleurs, cours masqués, thème,
 préférences avancées, clé du lien .ics) : jamais de mot de passe ni de jeton de connexion. La clé du .ics
 ne donne accès qu'aux DS et dates limites, en lecture. Chaque valeur est validée
 avant d'être enregistrée ; une clé inconnue est refusée.
 """
+import contextlib
+import contextvars
 import copy
 import json
 import os
@@ -18,17 +21,19 @@ import sys
 import threading
 import urllib.parse
 
-from . import common
+from . import common, etablissements
 from .defaults import DEFAULTS
 
 FICHIER = "settings.json"
-ADE_DOMAINE = "univ-cotedazur.fr"
 
 _lock = threading.Lock()
 _config = None          # module config.py (ou None)
 _reglages = {}          # contenu de settings.json, en mémoire
 _memoire_seule = False  # démo : rien n'est écrit sur le disque
 _marque_memoire = [False]  # démo : l'assistant a été fait
+_avertis = set()        # établissements inconnus déjà signalés sur stderr
+_ABSENT = object()
+_CIBLE = contextvars.ContextVar("etablissement_cible", default=None)   # profil qui sera actif après une écriture
 
 
 class ReglageInvalide(common.SourceError):
@@ -37,8 +42,8 @@ class ReglageInvalide(common.SourceError):
 
 # ── Lecture ─────────────────────────────────────────────────
 def opt(nom):
-    """Valeur de l'option `nom` : réglage de la page, sinon config.py, sinon valeur par défaut.
-    Renvoie toujours une copie : modifier le résultat ne change pas l'option."""
+    """Valeur de l'option `nom` : réglage de la page, sinon config.py, sinon profil d'établissement,
+    sinon valeur par défaut. Renvoie toujours une copie : modifier le résultat ne change pas l'option."""
     if nom not in DEFAULTS:
         raise KeyError(nom)
     with _lock:
@@ -46,7 +51,58 @@ def opt(nom):
             return copy.deepcopy(_reglages[nom])
     if _config is not None and hasattr(_config, nom):
         return copy.deepcopy(getattr(_config, nom))
+    if nom in etablissements.OPTIONS:   # ETABLISSEMENT n'en fait pas partie : pas de boucle
+        valeur = etablissements.valeur_option(profil(), nom)
+        if valeur is not etablissements.MANQUE:
+            return copy.deepcopy(valeur)
     return copy.deepcopy(DEFAULTS[nom])
+
+
+def _profil_de(ident):
+    """Le profil `ident` ; un identifiant inconnu (config.py) est signalé une fois, puis on prend le profil par défaut."""
+    p = etablissements.obtenir(ident)
+    if p is None:
+        if ident not in _avertis:
+            _avertis.add(ident)
+            print(f"[réglages] établissement {str(ident)[:60]!r} inconnu : profil {etablissements.DEFAUT} utilisé.",
+                  file=sys.stderr)
+        p = etablissements.obtenir(etablissements.DEFAUT)
+    return p
+
+
+def profil():
+    """Profil de l'établissement actif (réglage ETABLISSEMENT)."""
+    return _profil_de(opt("ETABLISSEMENT"))
+
+
+def refus_connexion():
+    """« Connexion <établissement> refusée… » : le nom vient du profil."""
+    return etablissements.message_refus(profil())
+
+
+@contextlib.contextmanager
+def etablissement_provisoire(ident):
+    """Applique l'établissement `ident` (déjà vérifié) en mémoire seulement, le temps d'une connexion :
+    rien n'est écrit, et l'ancien choix revient à la sortie, réussie ou non."""
+    with _lock:
+        avant = _reglages.get("ETABLISSEMENT", _ABSENT)
+        _reglages["ETABLISSEMENT"] = ident
+    try:
+        yield
+    finally:
+        with _lock:
+            if avant is _ABSENT:
+                _reglages.pop("ETABLISSEMENT", None)
+            else:
+                _reglages["ETABLISSEMENT"] = avant
+
+
+def _profil_cible(reglages):
+    """Profil qui sera actif avec ces réglages (ceux de la page d'abord, puis config.py, puis le défaut)."""
+    ident = reglages.get("ETABLISSEMENT")
+    if ident is None:
+        ident = getattr(_config, "ETABLISSEMENT", None) if _config is not None else None
+    return _profil_de(DEFAULTS["ETABLISSEMENT"] if ident is None else ident)
 
 
 def charger_config():
@@ -89,9 +145,9 @@ def charger(memoire_seule=False):
             print(f"[réglages] {FICHIER} illisible, ignoré : {e}", file=sys.stderr)
             data = {}
     propres = {}
-    for nom, valeur in (data.items() if isinstance(data, dict) else []):
+    for nom, valeur in _etablissement_d_abord(data.items() if isinstance(data, dict) else []):
         try:
-            propres[nom] = valider(nom, valeur)
+            propres[nom] = valider(nom, valeur, _profil_cible(propres) if nom == "ADE_ICAL_URL" else None)
         except ReglageInvalide as e:
             print(f"[réglages] {nom} ignoré : {e}", file=sys.stderr)
     with _lock:
@@ -117,8 +173,12 @@ def enregistrer(changements):
     if not isinstance(changements, dict):
         raise ReglageInvalide("Réglages attendus sous forme d'objet JSON.")
     propres = {}
-    for nom, valeur in changements.items():
-        propres[nom] = None if valeur is None and nom in VALIDATEURS else valider(nom, valeur)
+    for nom, valeur in _etablissement_d_abord(changements.items()):
+        if valeur is None and nom in VALIDATEURS:
+            propres[nom] = None
+        else:   # le lien ADE est jugé d'après l'établissement qui sera actif après l'écriture
+            cible = _profil_cible(_reglages_avec(propres, changements)) if nom == "ADE_ICAL_URL" else None
+            propres[nom] = valider(nom, valeur, cible)
     with _lock:
         nouveau = dict(_reglages)
         for nom, valeur in propres.items():
@@ -130,6 +190,22 @@ def enregistrer(changements):
         _reglages.clear()
         _reglages.update(nouveau)
     return list(propres)
+
+
+def _etablissement_d_abord(paires):
+    """ETABLISSEMENT avant les autres réglages : le lien ADE se vérifie d'après lui."""
+    return sorted(paires, key=lambda kv: kv[0] != "ETABLISSEMENT")
+
+
+def _reglages_avec(propres, changements):
+    """Réglages tels qu'ils seront après l'écriture, pour ce qui concerne ETABLISSEMENT."""
+    with _lock:
+        avant = dict(_reglages)
+    if "ETABLISSEMENT" in changements:
+        avant.pop("ETABLISSEMENT", None)
+        if propres.get("ETABLISSEMENT") is not None:
+            avant["ETABLISSEMENT"] = propres["ETABLISSEMENT"]
+    return avant
 
 
 def marquer():
@@ -194,13 +270,18 @@ def motif(nom, v):
 
 
 def valider_lien_ade(nom, v):
+    """Lien d'export ADE : en https, sur le domaine d'emploi du temps de l'établissement."""
     v = _texte(nom, v, 2000)
     if not v:
         return ""
+    edt = etablissements.service(_CIBLE.get() or profil(), "edt")
+    if not edt:
+        raise ReglageInvalide("Cet établissement n'a pas d'emploi du temps pris en charge.")
+    domaine = edt["domaine"]
     parts = urllib.parse.urlsplit(v)
     hote = (parts.hostname or "").lower()
-    if parts.scheme != "https" or not (hote == ADE_DOMAINE or hote.endswith("." + ADE_DOMAINE)):
-        raise ReglageInvalide(f"Le lien ADE doit commencer par https:// et venir de {ADE_DOMAINE}.")
+    if parts.scheme != "https" or not (hote == domaine or hote.endswith("." + domaine)):
+        raise ReglageInvalide(f"Le lien ADE doit commencer par https:// et venir de {domaine}.")
     return v
 
 
@@ -245,6 +326,12 @@ def _cle_calendrier(nom, v):
     return v
 
 
+def _etablissement(nom, v):
+    if etablissements.obtenir(v) is None:
+        raise ReglageInvalide("Établissement inconnu.")
+    return v
+
+
 def _theme(nom, v):
     if v not in ("system", "light", "dark"):
         raise ReglageInvalide(f"{nom} : system, light ou dark attendu.")
@@ -259,6 +346,7 @@ VALIDATEURS = {
     "COURS_MASQUES": _mots,
     "THEME": _theme,
     "CALENDAR_KEY": _cle_calendrier,
+    "ETABLISSEMENT": _etablissement,
     "PORT": _entier(1024, 65535, "Le port doit être un nombre entre 1024 et 65535."),
     "CACHE_PLANNING": _entier(0, 86400),
     "CACHE_MOODLE": _entier(0, 86400),
@@ -267,10 +355,14 @@ VALIDATEURS = {
 }
 
 
-def valider(nom, valeur):
+def valider(nom, valeur, profil_cible=None):
     if nom not in VALIDATEURS:
         raise ReglageInvalide(f"Réglage inconnu : {str(nom)[:60]}.")
-    return VALIDATEURS[nom](nom, valeur)
+    jeton = _CIBLE.set(profil_cible)
+    try:
+        return VALIDATEURS[nom](nom, valeur)
+    finally:
+        _CIBLE.reset(jeton)
 
 
 # ── Affichage du lien ADE ───────────────────────────────────

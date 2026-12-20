@@ -11,7 +11,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from sources.defaults import DEFAULTS, PAGE_SEULEMENT  # noqa: E402
+from sources import etablissements  # noqa: E402
+from sources.defaults import DEFAULTS, OPTIONS_PROFIL, PAGE_SEULEMENT  # noqa: E402
 
 CODE = ("dashboard.py", "sources/moodle.py", "sources/notes.py", "sources/outlook.py", "sources/ade.py",
         "sources/settings.py", "sources/common.py", "sources/demo.py")
@@ -35,12 +36,19 @@ def source(rel):
 
 class DefautsTest(unittest.TestCase):
     def test_memes_options_et_memes_valeurs_que_config_exemple(self):
-        self.assertEqual(set(DEFAULTS) - set(PAGE_SEULEMENT), set(OPTIONS_EXEMPLE))
+        self.assertEqual(set(DEFAULTS) - set(PAGE_SEULEMENT) - set(OPTIONS_PROFIL), set(OPTIONS_EXEMPLE))
         for nom, valeur in OPTIONS_EXEMPLE.items():
             self.assertEqual(DEFAULTS[nom], valeur, nom)
 
+    def test_options_du_profil_citees_en_commentaire_dans_l_exemple(self):
+        # MOODLE_URL et NOTES_URL viennent du profil d'établissement : config-exemple.py ne les définit pas.
+        self.assertEqual(set(OPTIONS_PROFIL), set(etablissements.OPTIONS))
+        for nom in OPTIONS_PROFIL:
+            self.assertNotIn(nom, OPTIONS_EXEMPLE)
+            self.assertIn(f"# {nom} = ", source("config-exemple.py"))
+
     def test_options_reglees_dans_la_page_absentes_de_l_exemple(self):
-        for nom in ("PRENOM", "MAIL_ADRESSE", "ADE_ICAL_URL", "UNICA_LOGIN", "UNICA_PASSWORD"):
+        for nom in ("PRENOM", "MAIL_ADRESSE", "ADE_ICAL_URL", "UNICA_LOGIN", "UNICA_PASSWORD", "ETABLISSEMENT"):
             self.assertNotIn(nom, OPTIONS_EXEMPLE)
         self.assertNotIn("UNICA_PASSWORD", DEFAULTS)     # le mot de passe n'est plus une option
 

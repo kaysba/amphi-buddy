@@ -1,7 +1,7 @@
 """Valeurs par défaut de toutes les options.
 
 Ordre de priorité (voir sources/settings.py) : réglages faits dans la page (.cache/settings.json),
-puis config.py s'il existe, puis ces valeurs. Dans le code, lire une option avec opt("NOM").
+puis config.py s'il existe, puis le profil d'établissement (sources/profils/), puis ces valeurs. Dans le code, lire une option avec opt("NOM").
 Les options de config-exemple.py ont ici la même valeur : tests/test_config.py le vérifie.
 """
 
@@ -14,15 +14,16 @@ DEFAULTS = {
     "MAIL_ADRESSE": "",
     "THEME": "system",
     "CALENDAR_KEY": "",   # clé du lien d'export .ics (créée par la page, jamais écrite à la main)
+    "ETABLISSEMENT": "unica-iut",   # identifiant d'un profil de sources/profils/ (choisi dans l'assistant)
     # Options avancées (config-exemple.py)
-    "MOODLE_URL": "https://lms.univ-cotedazur.fr/2026",
+    "MOODLE_URL": "",     # vide : l'adresse vient du profil d'établissement (voir OPTIONS_PROFIL)
     "MOODLE_TOKEN": "",
     "COURS_MASQUES": [],
     "MAIL_NOMBRE": 25,
     "MS_CLIENT_ID": "9e5f94bc-e8a4-4e73-b8be-63364c29d753",
     "MS_TENANT": "organizations",
     "MS_REDIRECT_URI": "https://localhost",
-    "NOTES_URL": "https://iut-notes.unice.fr",
+    "NOTES_URL": "",      # vide : l'adresse vient du profil d'établissement
     "NOTES_PDF_TYPE": "short",
     "UPLOAD_MAX": 100 * 1024 * 1024,
     "PORT": 8765,
@@ -55,4 +56,7 @@ DEFAULTS = {
 
 
 # Options qui ne figurent pas dans config-exemple.py (réglées dans la page).
-PAGE_SEULEMENT = ("PRENOM", "UNICA_LOGIN", "ADE_ICAL_URL", "MAIL_ADRESSE", "THEME", "CALENDAR_KEY")
+PAGE_SEULEMENT = ("PRENOM", "UNICA_LOGIN", "ADE_ICAL_URL", "MAIL_ADRESSE", "THEME", "CALENDAR_KEY", "ETABLISSEMENT")
+
+# Options dont la valeur vient du profil d'établissement : config-exemple.py les cite en commentaire seulement.
+OPTIONS_PROFIL = ("MOODLE_URL", "NOTES_URL")

@@ -1,6 +1,8 @@
 # Dashboard IUT
 
-Ton tableau de bord de l'IUT Nice Côte d'Azur, sur une seule page : emploi du temps ADE, cours et documents Moodle, devoirs à rendre, notes et derniers mails.
+Ton tableau de bord d'étudiant, sur une seule page : emploi du temps ADE, cours et documents Moodle, devoirs à rendre, notes et derniers mails.
+
+Établissement pris en charge pour l'instant : **Université Côte d'Azur · IUT Nice Côte d'Azur**. D'autres pourront s'ajouter : voir [Ajouter un établissement](#ajouter-un-établissement).
 
 Tout tourne **sur ton ordinateur**. Rien n'est envoyé ailleurs que vers Moodle, ADE, la passerelle de notes de l'IUT et Microsoft (pour les mails).
 
@@ -33,13 +35,17 @@ Une fenêtre noire s'ouvre : **laisse-la ouverte** tant que tu utilises le dashb
 
 ### 4. Suivre l'assistant
 
-Au premier lancement, un assistant en trois étapes s'affiche. Seule la première est obligatoire.
+Au premier lancement, un assistant en quatre étapes s'affiche. Seule la connexion (étape 2) est obligatoire.
 
-**Étape 1 : ton compte UniCA.** Ton identifiant et ton mot de passe de l'université. Ton prénom et ton adresse mail sont lus dans ton profil Moodle : rien d'autre à remplir.
+**Étape 1 : ton établissement.** Choisis ton université, puis ta composante (IUT, faculté…) dans deux listes : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails. Pour l'instant il n'y a que l'IUT Nice Côte d'Azur, déjà sélectionné ; d'autres composantes arriveront plus tard. Ton choix n'est enregistré que quand ta connexion réussit.
 
-![Étape 1 de l'assistant : identifiant et mot de passe UniCA](docs/captures/assistant-1-compte.png)
+![Étape 1 de l'assistant : choix de l'établissement](docs/captures/etablissements/etablissement-1280-clair.png)
 
-**Étape 2 : ton emploi du temps.** Clique sur **Ouvrir ADE**, puis :
+**Étape 2 : ton compte.** Ton identifiant et ton mot de passe de l'établissement (UniCA, pour l'instant). Ton prénom et ton adresse mail sont lus dans ton profil Moodle : rien d'autre à remplir.
+
+![Étape 2 de l'assistant : identifiant et mot de passe](docs/captures/assistant-1-compte.png)
+
+**Étape 3 : ton emploi du temps.** Clique sur **Ouvrir ADE**, puis :
 
 1. Affiche ton emploi du temps dans ADE.
 2. Clique sur l'icône **Exporter l'agenda** (un calendrier avec une flèche).
@@ -48,11 +54,11 @@ Au premier lancement, un assistant en trois étapes s'affiche. Seule la premièr
 
 Le dashboard vérifie le lien tout de suite et affiche le nombre de cours trouvés cette semaine. Le lien `direct/index.jsp` de la barre d'adresse d'ADE ne marche pas : il sert à consulter, pas à exporter. Tu peux aussi passer cette étape et ajouter le lien plus tard dans **Réglages**.
 
-![Étape 2 de l'assistant : lien ADE vérifié, 15 cours trouvés cette semaine](docs/captures/assistant-2-emploi-du-temps.png)
+![Étape 3 de l'assistant : lien ADE vérifié, 15 cours trouvés cette semaine](docs/captures/assistant-2-emploi-du-temps.png)
 
-**Étape 3 : tes mails (facultatif).** Vérifie ton adresse, puis connecte Outlook (voir [Mails Outlook](#mails-outlook) plus bas). Tu peux passer : la page **Mails** te le reproposera.
+**Étape 4 : tes mails (facultatif).** Vérifie ton adresse, puis connecte Outlook (voir [Mails Outlook](#mails-outlook) plus bas). Tu peux passer : la page **Mails** te le reproposera.
 
-![Étape 3 de l'assistant : adresse mail et connexion Outlook](docs/captures/assistant-3-mails.png)
+![Étape 4 de l'assistant : adresse mail et connexion Outlook](docs/captures/assistant-3-mails.png)
 
 C'est fini : l'accueil s'ouvre. Les fois suivantes, double-clique simplement sur le lanceur.
 
@@ -64,7 +70,7 @@ C'est fini : l'accueil s'ouvre. Les fois suivantes, double-clique simplement sur
 
 Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans la barre du bas sur téléphone). Chaque changement est enregistré tout de suite.
 
-- **Compte** : identifiant, prénom, **Se déconnecter**.
+- **Compte** : établissement, identifiant, prénom, **Se déconnecter**. Quand plusieurs établissements existeront, **Changer…** efface tout (session et réglages, car le lien ADE et la session ne valent que pour l'établissement) puis relance l'assistant.
 - **Emploi du temps** : ton lien ADE, affiché masqué (`…anonymous_cal.jsp?data=3eee…0aeeb`) car il contient un jeton personnel. **Changer** le vérifie de la même façon que l'assistant.
 - **Mails** : adresse, état de la connexion Outlook, **Connecter** ou **Déconnecter**.
 - **Couleurs des matières** : une couleur par matière, et **Couleurs par défaut**. La section repliée **Avancé** permet de modifier les motifs qui reconnaissent chaque matière.
@@ -94,7 +100,7 @@ Le jeton se renouvelle ensuite tout seul (environ 90 jours sans utilisation avan
 
 ### Notes (Passerelle ScoDoc)
 
-Les notes viennent de la passerelle de l'IUT (`https://iut-notes.unice.fr`). Aucun réglage n'est nécessaire.
+Les notes viennent de la passerelle de l'IUT, dont l'adresse est dans le profil de ton établissement. Aucun réglage n'est nécessaire.
 
 - À la connexion, le dashboard ouvre aussi la session des notes avec le même compte UniCA (même cookie CAS que Moodle, le mot de passe n'est envoyé qu'une fois).
 - **Rien n'est écrit sur le disque** : ni notes, ni mot de passe. Le mot de passe reste en mémoire tant que le serveur tourne (pour rouvrir la session quand elle expire) et s'efface à la déconnexion.
@@ -162,7 +168,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 ### `config.py` (facultatif)
 
-Tu n'en as **pas besoin** : tout se règle dans la page. `config.py` sert aux options avancées qui n'ont pas de place dans Réglages (`MOODLE_URL`, `MOODLE_TOKEN`, `MAIL_NOMBRE`, `NOTES_URL`, `UPLOAD_MAX`, `OUVRIR_NAVIGATEUR`, `COULEURS_SECOURS`…).
+Tu n'en as **pas besoin** : tout se règle dans la page. `config.py` sert aux options avancées qui n'ont pas de place dans Réglages (`MOODLE_TOKEN`, `MAIL_NOMBRE`, `UPLOAD_MAX`, `OUVRIR_NAVIGATEUR`, `COULEURS_SECOURS`…). Il peut aussi remplacer l'adresse de Moodle ou des notes donnée par le profil de l'établissement (`MOODLE_URL`, `NOTES_URL`), ou fixer l'établissement (`ETABLISSEMENT = "unica-iut"`).
 
 `config-exemple.py` documente toutes ces options ; le dashboard ne le lit pas. Pour en changer une, crée un fichier `config.py` à côté de `dashboard.py` et recopie-y seulement les lignes voulues.
 
@@ -170,9 +176,31 @@ Pour chaque option, le dashboard prend dans l'ordre :
 
 1. le réglage fait dans la page (`.cache/settings.json`) ;
 2. sinon `config.py`, s'il existe ;
-3. sinon la valeur par défaut (`sources/defaults.py`).
+3. sinon le profil de l'établissement (`sources/profils/`) : adresses de Moodle et des notes ;
+4. sinon la valeur par défaut (`sources/defaults.py`).
 
+Un `MOODLE_URL` ou un `NOTES_URL` défini dans `config.py` l'emporte donc toujours sur le profil. Sans réglage `ETABLISSEMENT`, l'établissement est `unica-iut` : les installations existantes marchent sans rien changer.
 **Ancienne installation** : un `config.py` d'une version précédente marche tel quel, sans rien changer. Ses valeurs apparaissent dans Réglages (avec la mention « vient de config.py ») ; `PRENOM`, `MAIL_ADRESSE` et `ADE_ICAL_URL` y servent seulement de valeur de départ, et un changement fait dans la page passe devant. Avec un `config.py`, l'assistant ne s'affiche pas : l'écran de connexion habituel apparaît.
+
+#### Ajouter un établissement
+
+Tout ce qui est propre à un établissement (adresses, domaines, libellés, marque) est dans des fichiers JSON de `sources/profils/`, sans code, sur deux niveaux :
+
+- `sources/profils/<université>/universite.json` : ce que toute l'université partage ;
+- `sources/profils/<université>/<composante>.json` : une composante (IUT, faculté, école…), qui hérite de l'université.
+
+L'identifiant d'une composante est `<université>-<fichier>` : `unica/iut.json` donne `unica-iut`, la valeur du réglage `ETABLISSEMENT`. Modèles : `sources/profils/unica/`.
+
+| Fichier | Champ | Rôle |
+|---|---|---|
+| université | `id`, `nom`, `nom_court` | identifiant (= nom du dossier), nom affiché, nom dans les messages (« Connexion UniCA refusée ») |
+| université | `libelles` | « Compte UniCA », « Identifiant UniCA », exemple d'identifiant |
+| université | `services` | services communs : `connexion` (`cas`), `moodle` (`url`), `edt` (`ade` : `site` d'ADE et `domaine` accepté pour le lien d'export), `notes` (`scodoc-passerelle` : `url`), `mail` (`outlook` : `domaine` des adresses étudiantes) |
+| composante | `id`, `universite`, `nom` | identifiant, dossier de l'université, nom affiché dans la liste |
+| composante | `marque` | titre et sous-titre en haut de la barre latérale |
+| composante | `services` (facultatif) | ce qu'elle ajoute (par exemple `notes` pour un IUT), remplace ou retire avec `null` (une faculté sans passerelle de notes : `"notes": null`) |
+
+Un service absent n'existe pas pour la composante. Chaque `type` doit être connu de `sources/etablissements.py` ; un nouveau type de service demande d'écrire son connecteur et de l'ajouter à `TYPES`. Les URL sont en `https://`. Le test `tests/test_etablissements.py` vérifie tous les profils (champs obligatoires, URL, identifiants, nommage des fichiers, héritage). L'assistant propose ensuite la composante dans sa première étape.
 
 #### Jeton Moodle manuel (si la connexion automatique échoue)
 

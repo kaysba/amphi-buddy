@@ -4,6 +4,7 @@ import threading
 import urllib.parse
 
 from .common import SourceError, parse_html
+from .settings import refus_connexion
 
 _guard = threading.Lock()
 
@@ -25,14 +26,15 @@ def submit_form(session, url, form, fields):
     return session.request(action + sep + urllib.parse.urlencode(fields))
 
 
-def cas_login(session, start_url, login, password, done, follow_link=None,
-              refused="Connexion UniCA refusée : vérifie ton identifiant et ton mot de passe."):
+def cas_login(session, start_url, login, password, done, follow_link=None, refused=None):
     """Part de start_url, suit les redirections, remplit le formulaire contenant un mot de passe
     et soumet les formulaires auto-postés (SAML, relais SSO), jusqu'à ce que done(url) soit vrai.
 
     follow_link(url, page) peut renvoyer un lien à suivre (bouton CAS d'un site) ou None.
     Renvoie (url, corps) de la dernière page ; l'appelant vérifie done(url) si l'arrêt est suspect.
-    Lève SourceError(refused) si le CAS redemande le mot de passe après l'avoir reçu."""
+    Lève SourceError(refused) si le CAS redemande le mot de passe après l'avoir reçu
+    (par défaut : « Connexion <établissement> refusée… », d'après le profil actif)."""
+    refused = refused or refus_connexion()
     with _lock_for(session):
         status, url, headers, body = session.request(start_url)
         password_sent = 0

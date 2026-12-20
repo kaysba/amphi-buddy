@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 if sys.version_info < (3, 8):
     sys.exit("Python 3.8 ou plus récent est nécessaire : https://www.python.org/downloads/")
 
-from sources import calendrier, common, demo, settings  # noqa: E402
+from sources import calendrier, common, demo, etablissements, settings  # noqa: E402
 from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
 from sources.common import (UA, Session, SourceError, TTLCache, delete_secret, load_secret,  # noqa: E402
                             parse_multipart, save_secret)
@@ -47,7 +47,7 @@ settings.charger(memoire_seule=DEMO)
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml"}
 
-# login, prénom (lu dans Moodle) et adresse mail proposée (profil Moodle, sinon identifiant@etu.unice.fr)
+# login, prénom (lu dans Moodle) et adresse mail proposée (profil Moodle, sinon identifiant@domaine de l'établissement)
 SESSION = {"ok": False, "login": "", "prenom": "", "mail": ""}
 DEMO_STATE = {"mail": not DEMO_SETUP}         # Outlook « connecté » en démo
 
@@ -92,15 +92,38 @@ def forget_unless_remembered():
 
 
 def api_login(payload):
+    """Connexion. Au premier lancement, l'assistant envoie aussi l'établissement choisi : il sert pour cette
+    tentative, et n'est enregistré que si la connexion réussit (un échec ne laisse rien sur le disque)."""
+    ident = payload.get("etablissement")
+    if ident in (None, ""):
+        return _login(payload)
+    profil = etablissements.obtenir(ident)
+    if profil is None:
+        raise settings.ReglageInvalide("Établissement inconnu.")
+    if settings.existe():     # déjà réglé : on ne change pas d'établissement à la volée
+        if profil["id"] != settings.profil()["id"]:
+            err = SourceError("Pour changer d'établissement, utilise Réglages > Changer d'établissement.")
+            err.status = 409
+            raise err
+        return _login(payload)
+    with settings.etablissement_provisoire(profil["id"]):
+        result = _login(payload)
+    settings.enregistrer({"ETABLISSEMENT": profil["id"]})
+    return result
+
+
+def _login(payload):
     login = (payload.get("login") or "").strip()
     pw = payload.get("password") or ""
     remember = bool(payload.get("remember"))
+    profil = settings.profil()
     if not login:
-        raise SourceError("Entre ton identifiant UniCA.")
+        raise SourceError(f"Entre ton identifiant {profil['nom_court']}.")
     if DEMO:
         if not pw:
             raise SourceError("Entre ton mot de passe.")
-        SESSION.update(ok=True, login=login, prenom="Camille", mail="camille.martin@etu.unice.fr")
+        SESSION.update(ok=True, login=login, prenom="Camille",
+                       mail=etablissements.adresse_mail(profil, "camille.martin"))
         settings.marquer()
         return {"ok": True}
     if not pw and not (opt("MOODLE_TOKEN") or load_secret("moodle_token.json")):
@@ -142,7 +165,7 @@ def api_login(payload):
             sso_session.jar.clear()
     moodle.password = ""          # plus nécessaire en mémoire une fois le jeton obtenu
     SESSION.update(ok=True, login=login, prenom=found["prenom"] or opt("PRENOM"),
-                   mail=found["mail"] or f"{login}@etu.unice.fr")
+                   mail=found["mail"] or etablissements.adresse_mail(profil, login))
     if remember:
         save_secret(REMEMBER_FILE, {"login": login, "prenom": SESSION["prenom"], "mail": SESSION["mail"]})
     else:
@@ -187,6 +210,8 @@ CACHE_OF = {"ADE_ICAL_URL": ("ade:",), "CACHE_PLANNING": ("ade:",), "COURS_MASQU
 def api_settings(payload):
     if "CALENDAR_KEY" in payload:   # la clé du .ics n'est créée que par le serveur (/api/calendar/key)
         raise settings.ReglageInvalide("Réglage inconnu : CALENDAR_KEY.")
+    if "ETABLISSEMENT" in payload:  # le lien ADE et la session ne valent plus rien après un changement
+        raise settings.ReglageInvalide("Pour changer d'établissement, utilise « Tout effacer de cet ordinateur » dans Réglages.")
     noms = settings.enregistrer(payload)
     prefixes = tuple(p for n in noms for p in CACHE_OF.get(n, ()))
     if prefixes:
@@ -300,14 +325,15 @@ def _settings_publics():
     return {
         "ade": settings.masquer_lien(opt("ADE_ICAL_URL")),
         "mail": opt("MAIL_ADRESSE"),
-        "mailSuggestion": SESSION["mail"] or (f"{login}@etu.unice.fr" if login else ""),
+        "mailSuggestion": SESSION["mail"] or etablissements.adresse_mail(settings.profil(), login),
         "outlook": DEMO_STATE["mail"] if DEMO else outlook.connected(),
         "coursMasques": opt("COURS_MASQUES"),
         "theme": opt("THEME"),
         "cache": {n: opt(n) for n in ("CACHE_PLANNING", "CACHE_MOODLE", "CACHE_MAILS", "CACHE_NOTES")},
         "port": opt("PORT"),
         "portActuel": PORT_ACTUEL[0],
-        "origine": {n: _origine(n) for n in ("ADE_ICAL_URL", "MAIL_ADRESSE", "MATIERES", "COURS_MASQUES", "PORT")},
+        "origine": {n: _origine(n) for n in ("ADE_ICAL_URL", "MAIL_ADRESSE", "MATIERES", "COURS_MASQUES", "PORT",
+                                              "ETABLISSEMENT")},
         "configPy": settings.config_actuelle() is not None,
         "calendrier": _calendar_link(),
     }
@@ -316,9 +342,19 @@ def _settings_publics():
 PORT_ACTUEL = [None]
 
 
+def api_etablissements(_q):
+    """Établissements proposés par l'assistant, par université (route publique : informations publiques seulement)."""
+    return {"actif": settings.profil()["id"],
+            "universites": [{"id": u["id"], "nom": u["nom"],
+                             "composantes": [etablissements.public(p) for p in u["composantes"]]}
+                            for u in etablissements.universites()]}
+
+
 def api_me(_q):
     matieres, secours = _subject_config()
     me = {
+        "etablissement": etablissements.public(settings.profil()),
+        "autresEtablissements": len(etablissements.PROFILS) > 1,
         "matieres": matieres, "couleursSecours": secours, "theme": opt("THEME"),
         "prenom": _prenom(), "demo": DEMO, "loggedIn": logged_in(),
         # Assistant de premier lancement : rien n'est configuré (ni réglages de la page, ni config.py).
@@ -498,6 +534,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if url.path == "/api/me":
                 return self._json(api_me(q))
+            if url.path == "/api/etablissements":   # publique : l'assistant la lit avant toute connexion
+                return self._json(api_etablissements(q))
             if url.path in ROUTES:
                 return self._json(ROUTES[url.path](q, force))
             if depot_get:
