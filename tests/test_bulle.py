@@ -34,17 +34,22 @@ COURS = [
     {"id": 3, "short": "R3.07", "name": "R3.07 SQL", "sections": []},
     {"id": 4, "short": "", "name": "R3.12 Anglais", "sections": [{"name": "A", "items": [item("TD")]}]},
     {"id": 5, "short": "SAÉ 3.01", "name": "SAÉ 3.01 Développement d'une application", "sections": [{"name": "A", "items": [item("Autre")]}]},
+    # Formats réels (intitulés fictifs) : ADE écrit « R311 » sans point, Moodle préfixe le code (« TBFTR311 »),
+    # et les SAÉ n'ont pas de code dans ADE : le nom du cours reprend l'intitulé, avec une apostrophe typographique.
+    {"id": 6, "short": "TBFTR311", "name": "TBFTR311 - Sujet fictif", "sections": [{"name": "A", "items": [item("TD")]}]},
+    {"id": 7, "short": "TBFTE301", "name": "TBFTE301 - Projet SAÉ : Mise en place d’un service fictif", "sections": [{"name": "A", "items": [item("Autre")]}]},
 ]
 
 SCRIPT = """
-import { courseCode, courseByCode, courseFor, catOf, lienRessources, lienAnnales, liensCours } from "./cours.mjs";
+import { cherchable, courseCode, courseByCode, courseFor, catOf, lienRessources, lienAnnales, liensCours } from "./cours.mjs";
 import { readFileSync } from "node:fs";
 const { cours, titres, evs } = JSON.parse(readFileSync(new URL("./donnees.json", import.meta.url), "utf-8"));
 const id = (c) => (c ? c.id : null);
 console.log(JSON.stringify({
   codes: titres.map((t) => courseCode(t)),
   cours: titres.map((t) => id(courseFor(cours, t))),
-  parCode: ["r3.06", "R3.12", "SAÉ 3.01", "S3.01", "sae 3.01", "R9.99", "", null].map((t) => id(courseByCode(cours, t))),
+  parCode: ["r3.06", "R3.12", "SAÉ 3.01", "S3.01", "sae 3.01", "R9.99", "", null, "TBFTR311", "r311", "TBFTE301"].map((t) => id(courseByCode(cours, t))),
+  cherchable: titres.map((t) => cherchable(t)),
   cat: ["CM", "TD", "TP", "Examen", "Autre", "Projet", undefined].map(catOf),
   liens: evs.map((e) => liensCours(e, cours)),
   annales: titres.map((t) => lienAnnales(cours, t)),
@@ -53,7 +58,8 @@ console.log(JSON.stringify({
 """
 
 TITRES = ["R3.06 Réseaux CM", "DS - r3.08 Probabilités", "R3.12 Anglais TD", "Anglais TD", "SAÉ 3.01 Projet", "SAE 3.01 Projet",
-          "S3.01 Projet", "Réunion ADS projet", "R9.99 Inconnu", "", "DS2 - R3.06 Architecture", "R3.05 DS"]
+          "S3.01 Projet", "TD - R311 Sujet fictif G03", "DS - R304 - Autre sujet", "TBFTR311", "TD - SAÉ : Mise en place d'un service fictif G03",
+          "TD - SAÉ : Un sujet que Moodle ignore G03", "SAÉ : G03", "Salle 112 Amphi 301", "Réunion ADS projet", "R9.99 Inconnu", "", "DS2 - R3.06 Architecture", "R3.05 DS"]
 
 
 def ev(titre, type_):
@@ -73,6 +79,9 @@ EVS = [
     ev("R9.99 Inconnu", "CM"),                    # 9 : code inconnu : pas de lien
     ev("SAÉ 3.01 Projet", "Projet"),              # 10 : SAÉ -> cours « SAÉ 3.01 »
     ev("R3.12 Anglais TD", "TD"),                 # 11 : cours trouvé par le code de son nom
+    ev("TD - R311 Sujet fictif G03", "TD"),       # 12 : code sans point, nom court préfixé
+    ev("TD - SAÉ : Mise en place d'un service fictif G03", "TD"),   # 13 : SAÉ sans code : trouvée par son intitulé
+    ev("TD - SAÉ : Un sujet que Moodle ignore G03", "TD"),          # 14 : intitulé inconnu : pas de lien
 ]
 
 
@@ -99,6 +108,11 @@ class CoursTest(unittest.TestCase):
         self.assertEqual(codes[""], "")
         for saé in ("SAÉ 3.01 Projet", "SAE 3.01 Projet", "S3.01 Projet"):   # SAÉ 3.01 = S3.01
             self.assertEqual(codes[saé], "S3.01", saé)
+        self.assertEqual(codes["TD - R311 Sujet fictif G03"], "R3.11")      # ADE : sans point
+        self.assertEqual(codes["DS - R304 - Autre sujet"], "R3.04")
+        self.assertEqual(codes["TBFTR311"], "R3.11")                        # Moodle : code préfixé
+        self.assertEqual(codes["Salle 112 Amphi 301"], "")                  # pas un code de cours
+        self.assertEqual(codes["TD - SAÉ : Mise en place d'un service fictif G03"], "")   # SAÉ sans code
 
     def test_recherche_du_cours(self):
         trouve = dict(zip(TITRES, self.r["cours"]))
@@ -110,7 +124,20 @@ class CoursTest(unittest.TestCase):
         self.assertEqual(trouve["S3.01 Projet"], 5)
         self.assertEqual(trouve["DS2 - R3.06 Architecture"], 1)
         # Paramètre `cours` de la vue Ressources : nom court, code, SAÉ sans accent, inconnu, vide.
-        self.assertEqual(self.r["parCode"], [1, 4, 5, 5, 5, None, None, None])
+        self.assertEqual(self.r["parCode"], [1, 4, 5, 5, 5, None, None, None, 6, 6, 7])
+        self.assertEqual(trouve["TD - R311 Sujet fictif G03"], 6)           # formats réels
+        self.assertEqual(trouve["TBFTR311"], 6)
+        self.assertIsNone(trouve["DS - R304 - Autre sujet"])                # R3.04 : pas dans cette liste de cours
+        self.assertEqual(trouve["TD - SAÉ : Mise en place d'un service fictif G03"], 7)   # par l'intitulé, malgré ’ et '
+        self.assertIsNone(trouve["TD - SAÉ : Un sujet que Moodle ignore G03"])
+        self.assertIsNone(trouve["SAÉ : G03"])                              # intitulé trop court pour deviner
+
+    def test_cherchable_evite_une_requete_moodle_inutile(self):
+        cherchable = dict(zip(TITRES, self.r["cherchable"]))
+        self.assertTrue(cherchable["TD - R311 Sujet fictif G03"])
+        self.assertTrue(cherchable["TD - SAÉ : Mise en place d'un service fictif G03"])   # SAÉ sans code
+        for t in ("Anglais TD", "Réunion ADS projet", "", "SAÉ : G03"):
+            self.assertFalse(cherchable[t], t)
 
     def test_categorie_selon_le_type(self):
         self.assertEqual(self.r["cat"], ["CM", "TD", "TP", "", "", "", ""])
@@ -132,6 +159,9 @@ class CoursTest(unittest.TestCase):
         for i in (7, 8, 9):                    # cours sans document, sans code, code inconnu : jamais de lien
             self.assertEqual(liens[i], [], i)
             self.assertTrue(notes[i], i)
+        self.assertEqual(liens[12], [{"label": ress, "href": "#/ressources?cours=TBFTR311&cat=TD"}])   # le nom court sert de paramètre
+        self.assertEqual(liens[13], [{"label": ress, "href": "#/ressources?cours=TBFTE301"}])
+        self.assertEqual(liens[14], [])
         self.assertEqual(notes[0], "")
 
     def test_annales_seulement_si_le_cours_en_a(self):

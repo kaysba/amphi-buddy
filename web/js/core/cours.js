@@ -1,27 +1,46 @@
-/* Cours Moodle d'un créneau : code (R3.06, S3.01, « SAÉ 3.01 » = S3.01), recherche du cours, liens vers Ressources.
+/* Cours Moodle d'un créneau : code (R3.06 ou R306, S3.01, « SAÉ 3.01 » = S3.01), recherche du cours, liens vers Ressources.
    Partagé par la carte « DS à venir », la bulle des créneaux et la vue Ressources. Aucun import : tests/test_bulle.py l'exécute sous Node. */
 
-const CODE = /\b[RS]\d\.\d{2}\b|\bSA[ÉéEe]\s*(\d)\.(\d{2})\b/i;
+// Le point est facultatif (ADE écrit « R311 », la démo « R3.11 ») et des lettres peuvent précéder le code : le nom court
+// Moodle est « TBFTR305 ». Forme canonique : « R3.05 ».
+const CODE = /(?<!\d)([RS])(\d)\.?(\d{2})(?!\d)|\bSA[ÉéEe]\s*(\d)\.?(\d{2})(?!\d)/i;
 
-// « R3.06 Réseaux CM » -> « R3.06 » ; « SAÉ 3.01 Projet » -> « S3.01 » ; sans code : « ».
+// « R3.06 Réseaux CM », « TD - R306 … G03 », « TBFTR306 » -> « R3.06 » ; « SAÉ 3.01 Projet » -> « S3.01 » ; sans code : « ».
 export function courseCode(texte) {
   const m = CODE.exec(String(texte || ""));
-  return m ? (m[1] ? `S${m[1]}.${m[2]}` : m[0].toUpperCase()) : "";
+  if (!m) return "";
+  return m[1] ? `${m[1].toUpperCase()}${m[2]}.${m[3]}` : `S${m[4]}.${m[5]}`;
 }
+
+const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").toLowerCase();
+
+// « TD - SAÉ : Intitulé du projet G03 » -> « intitulé du projet » : les SAÉ n'ont pas toujours de code dans ADE.
+function sujetSae(titre) {
+  const m = /\bsae\s*:\s*(.+)$/.exec(norm(titre));
+  const sujet = m ? m[1].replace(/\s+g\d+\b.*$/, "").trim() : "";
+  return sujet.length >= 8 ? sujet : "";
+}
+
+// Le titre donne-t-il de quoi chercher un cours (un code, ou l'intitulé d'une SAÉ) ? Sinon inutile d'interroger Moodle.
+export const cherchable = (titre) => Boolean(courseCode(titre) || sujetSae(titre));
 
 // Cours dont le nom court (ou, à défaut, le code du nom) est celui demandé. `texte` : un code ou un nom court.
 export function courseByCode(courses, texte) {
   const brut = String(texte || "").trim().toUpperCase();
+  if (!brut) return null;
   const code = courseCode(brut) || brut;
-  if (!code) return null;
-  return courses.find((c) => (c.short || "").toUpperCase() === code)
+  return courses.find((c) => (c.short || "").toUpperCase() === brut)
+    || courses.find((c) => (c.short || "").toUpperCase() === code)
     || courses.find((c) => courseCode(c.short) === code || courseCode(c.name) === code) || null;
 }
 
-// Cours d'un créneau d'après le code de son titre ; null sans code ou si Moodle ne connaît pas ce code.
+// Cours d'un créneau : par le code de son titre ; à défaut, pour une SAÉ sans code, par l'intitulé que le nom du cours reprend.
+// null si rien ne correspond.
 export function courseFor(courses, titre) {
   const code = courseCode(titre);
-  return code ? courseByCode(courses, code) : null;
+  if (code) return courseByCode(courses, code);
+  const sujet = sujetSae(titre);
+  return sujet ? courses.find((c) => norm(c.name).includes(sujet)) || null : null;
 }
 
 const items = (course) => (course.sections || []).flatMap((s) => s.items || []);

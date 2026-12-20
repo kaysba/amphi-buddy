@@ -7,7 +7,7 @@ import { resources } from "../core/api.js";
 import { subjectOf, subjStyle } from "../core/subjects.js";
 import { icon } from "../core/icons.js";
 import { creneau } from "../core/creneaux.js";
-import { courseCode, liensCours } from "../core/cours.js";
+import { cherchable, liensCours } from "../core/cours.js";
 import { openModal, trapFocus } from "../core/modal.js";
 
 const MOBILE = "(max-width: 759px)";   // même seuil que la barre du bas et la liste de créneaux (components.css)
@@ -87,7 +87,7 @@ function popover(html, opener, retour) {
 
 function ouvrir(ev, opener) {
   fermer();
-  const etat = { phase: courseCode(ev.title) ? "charge" : "ok", courses: [] };   // sans code de cours, inutile d'interroger Moodle
+  const etat = { phase: cherchable(ev.title) ? "charge" : "ok", courses: [] };   // rien à chercher : inutile d'interroger Moodle
   let rendreLeFocus = true;
   const retour = {   // un clic dehors déplace le focus après le mousedown : on le reprend s'il est tombé sur la page vide
     focus: () => {
