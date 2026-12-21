@@ -64,6 +64,7 @@ def main():
         erreurs = []
         if not ok:
             erreurs.append("le serveur ne répond pas")
+            proc.kill()                        # personne n'a demandé /api/quit : ne pas attendre son arrêt ci-dessous
         else:
             if set(ping) != {"app", "version"} or ping["app"] != "Amphi Buddy":
                 erreurs.append(f"/api/ping inattendu : {ping}")
@@ -84,7 +85,7 @@ def main():
             proc.kill()
             erreurs.append("l'exe ne s'est pas arrêté après /api/quit")
             code = None
-        if code not in (0, None):
+        if ok and code not in (0, None):
             erreurs.append(f"code de sortie {code}")
     print(f"taille : {taille(a.exe) / 1e6:.1f} Mo | démarrage jusqu'à /api/ping : {demarrage:.2f} s | sortie : {code}")
     for e in erreurs:
