@@ -160,6 +160,16 @@ class PingTest(unittest.TestCase):
         self.assertRegex(__version__, r"^\d+\.\d+\.\d+$")
 
 
+class DemarrageTest(unittest.TestCase):
+    def test_le_serveur_n_interroge_pas_le_dns(self):
+        """HTTPServer appelle socket.getfqdn() avant d'écouter : sous macOS il peut bloquer le démarrage très longtemps."""
+        d = load_dashboard()
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("résolution DNS au démarrage")):
+            srv = d.Serveur(("127.0.0.1", 0), d.Handler)
+        self.addCleanup(srv.server_close)
+        self.assertEqual((srv.server_name, srv.server_port), ("127.0.0.1", srv.server_address[1]))
+
+
 class ServeurTest(unittest.TestCase):
     """Vrai serveur du dashboard (démo), sur un port libre, dans ce processus."""
 

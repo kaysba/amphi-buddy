@@ -19,6 +19,7 @@ import os
 import re
 import secrets
 import shutil
+import socketserver
 import sys
 import threading
 import time
@@ -580,6 +581,12 @@ class Serveur(ThreadingHTTPServer):
     # Sans lui, un second lancement échoue proprement et détecte l'instance déjà là. Linux et macOS en ont besoin
     # pour relancer tout de suite après un arrêt.
     allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        # HTTPServer.server_bind appelle socket.getfqdn() (DNS inverse) avant d'écouter : sous macOS il peut bloquer le
+        # démarrage des dizaines de secondes. Le nom ne nous sert à rien, on garde l'adresse.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def handle_error(self, request, client_address):
         LOG.error("Erreur pendant une requête", exc_info=True)

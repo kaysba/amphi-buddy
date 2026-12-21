@@ -4,13 +4,16 @@ import re
 import socket
 import subprocess
 import sys
-import time
+import tempfile
 import unittest
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 JS = os.path.join(WEB, "js")
+sys.path.insert(0, ROOT)
+
+from tests.aide import attendre_serveur  # noqa: E402
 
 IMPORT_RE = re.compile(r"""^\s*import\s+(?:(?P<what>[^"';]*?)\s+from\s+)?["'](?P<src>[^"']+)["']""", re.M | re.S)
 EXPORT_DECL_RE = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([\w$]+)", re.M)
@@ -215,15 +218,12 @@ class ServiTest(unittest.TestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             cls.port = s.getsockname()[1]
-        cls.proc = subprocess.Popen([sys.executable, "dashboard.py", "--demo", "--no-browser", "--port", str(cls.port)],
-                                    cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(100):
-            try:
-                with socket.create_connection(("127.0.0.1", cls.port), timeout=0.2):
-                    return
-            except OSError:
-                time.sleep(0.05)
-        raise RuntimeError("le serveur de démo n'a pas démarré")
+        # Erreurs dans un fichier : un tube que personne ne lit finirait par bloquer le serveur.
+        with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as erreurs:
+            cls.proc = subprocess.Popen([sys.executable, "dashboard.py", "--demo", "--no-browser", "--port", str(cls.port)],
+                                        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=erreurs,
+                                        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            attendre_serveur(cls.proc, cls.port, erreurs)
 
     @classmethod
     def tearDownClass(cls):

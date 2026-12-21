@@ -16,7 +16,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,7 +29,7 @@ from sources.common import SourceError  # noqa: E402
 from sources.defaults import DEFAULTS  # noqa: E402
 from sources.moodle import Moodle  # noqa: E402
 from sources.settings import ReglageInvalide, opt  # noqa: E402
-from tests.aide import avec_config  # noqa: E402
+from tests.aide import attendre_serveur, avec_config  # noqa: E402
 
 LIEN_ADE = ("https://edtweb.univ-cotedazur.fr/jsp/custom/modules/plannings/anonymous_cal.jsp?"
             "data=3eeec420bb1245aef8acSECRETSECRETSECRET0aeeb620a,1")
@@ -459,12 +458,7 @@ class LancementTest(unittest.TestCase):
                                 cwd=self.d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
-        for _ in range(100):
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-                break
-            except OSError:
-                time.sleep(0.05)
+        attendre_serveur(proc, port)
         return proc, port
 
     def get(self, port, path, payload=None):
