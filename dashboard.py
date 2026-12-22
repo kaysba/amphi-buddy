@@ -25,6 +25,7 @@ import re
 import secrets
 import shutil
 import socketserver
+import ssl
 import sys
 import tempfile
 import threading
@@ -105,6 +106,9 @@ if LANCE_A_LA_MAIN:
     if "--version" in sys.argv:
         print(f"Amphi Buddy {__version__}")
         sys.exit(0)
+    chemins.certificats_embarques()
+    if "--verifier-certificats" in sys.argv:      # pour outils/verifier_exe.py : l'exe connaît-il au moins une autorité ?
+        sys.exit(0 if ssl.create_default_context().get_ca_certs() else 1)
     _demarrer_systeme()
 
 # La démo n'utilise ni config.py ni settings.json, et n'écrit rien : captures sans donnée personnelle.

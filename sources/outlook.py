@@ -12,6 +12,7 @@ import html
 import imaplib
 import re
 import secrets
+import ssl
 import time
 import urllib.parse
 
@@ -192,7 +193,8 @@ class Outlook:
         token = self._access_token()
         auth = f"user={self.address}\x01auth=Bearer {token}\x01\x01".encode()
         try:
-            imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=DELAI)
+            # Sans contexte, imaplib ne vérifie ni le certificat ni le nom : le jeton partirait vers n'importe quel serveur.
+            imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, ssl_context=ssl.create_default_context(), timeout=DELAI)
         except (imaplib.IMAP4.error, *ERREURS_RESEAU) as e:
             raise ServiceIndisponible("Outlook", raison_reseau(e))
         try:

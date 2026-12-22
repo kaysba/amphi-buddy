@@ -863,6 +863,14 @@ class PageTest(unittest.TestCase):
             with self.subTest(classe=classe):
                 self.assertNotRegex(css, rf"(?m)(^|,)\s*\.{classe}(?![\w-])[^,{{.]*[,{{]")
 
+    def test_bandeau_certificat_refuse(self):
+        message = str(common.ServiceIndisponible("Moodle", common.CERTIFICAT))
+        r = self.node(f"""
+            const {{ bandeau }} = await import("./components/panne.js");
+            console.log(JSON.stringify(bandeau("moodle", {{ depuis: 1, message: {json.dumps(message)} }})));
+        """)
+        self.assertIn("<span>Certificat de sécurité refusé, données", r)
+
     def test_bandeau(self):
         r = self.node("""
             const { bandeau } = await import("./components/panne.js");

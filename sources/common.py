@@ -4,6 +4,7 @@ import http.cookiejar
 import json
 import os
 import re
+import ssl
 import threading
 import time
 import urllib.error
@@ -28,6 +29,7 @@ class SourceError(Exception):
 # ── Pannes ───────────────────────────────────────────────────
 DELAI = 25                                              # secondes d'attente d'une réponse
 ERREURS_RESEAU = (OSError, http.client.HTTPException)   # délai dépassé, coupure, DNS, réponse tronquée
+CERTIFICAT = "certificat de sécurité refusé"
 
 
 class ServiceIndisponible(SourceError):
@@ -36,7 +38,11 @@ class ServiceIndisponible(SourceError):
     status = 503
 
     def __init__(self, service, raison, conseil="Réessaie dans quelques minutes."):
-        super().__init__(f"{service} est indisponible ({raison}). {conseil}")
+        if raison == CERTIFICAT:         # attendre n'y change rien : c'est le réseau ou l'ordinateur
+            super().__init__(f"{service} : {CERTIFICAT}. Amphi Buddy a coupé la connexion sans rien lui envoyer. Vérifie l'heure "
+                             "de ton ordinateur et le réseau (Wi-Fi public, antivirus), puis réessaie.")
+        else:
+            super().__init__(f"{service} est indisponible ({raison}). {conseil}")
 
 
 class DocumentManquant(SourceError):
@@ -47,7 +53,14 @@ def statut_en_panne(status):
     return status >= 500 or status == 429
 
 
+def certificat_refuse(e):
+    # urllib range l'erreur dans `reason` ; celle d'imaplib arrive telle quelle, avec un `reason` qui n'est qu'un texte
+    return any(isinstance(x, ssl.SSLCertVerificationError) for x in (e, getattr(e, "reason", None)))
+
+
 def raison_reseau(e):
+    if certificat_refuse(e):
+        return CERTIFICAT
     cause = getattr(e, "reason", e)
     return "délai dépassé" if isinstance(cause, TimeoutError) or "timed out" in str(cause) else "serveur injoignable"
 
