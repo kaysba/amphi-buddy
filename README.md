@@ -181,11 +181,12 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 ## Ce que fait chaque page
 
 - **Aujourd'hui** : cours en cours ou à venir, frise de la journée, prochains devoirs à rendre (puis les retards qu'on peut encore déposer), derniers mails.
+- **Depuis ta dernière visite** : en haut d'Aujourd'hui, ce qui a changé depuis la dernière fois : salle, cours ajouté, annulé ou déplacé (14 prochains jours), nouvelle note (sans sa valeur), devoir, date limite, document. Un clic mène au bon endroit ; **C'est vu** vide le bloc, et chaque ligne s'efface au bout de 7 jours. À la toute première visite, il n'y a rien à comparer : le bloc n'apparaît pas.
 - **Préparer un DS** : depuis la carte « DS à venir » ou la bulle d'un DS dans le planning. Le compte à rebours et les séances qu'il te reste, les documents du cours à cocher au fur et à mesure (annales d'abord), et un curseur qui montre ce que ta note changerait dans la matière et dans chaque UE. Les cases « Revu » restent sur ton ordinateur ; rien n'est envoyé.
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
 - **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
-- **Notes** : moyenne, rang et UE du semestre (par UE ou par matière, avec toutes les évaluations). Les nouvelles notes sont signalées.
+- **Notes** : moyenne, rang et UE du semestre (par UE ou par matière, avec toutes les évaluations). Les nouvelles notes sont signalées pendant 7 jours, ou jusqu'à ce que tu ouvres la page.
 - **Mails** : 25 derniers mails de la boîte de réception.
 - **Réglages** : lien ADE, mails, couleurs, thème, cours masqués (voir plus haut).
 
@@ -196,6 +197,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes qui ne viennent pas de `localhost`.
 - Tes réglages sont dans `settings.json`, dans [ton dossier de données](#où-sont-mes-données-) (lien ADE, adresse mail, couleurs, cours masqués, thème, options avancées), lisible par toi seul. **Jamais ton mot de passe.** Les jetons Moodle et Outlook y sont aussi.
 - Le lien ADE contient un jeton personnel : la page ne l'affiche jamais en entier, et le journal (`amphi-buddy.log`) masque les jetons, clés et liens personnels. Ne partage pas ton dossier de données ni des captures où ils apparaîtraient.
+- Pour « Depuis ta dernière visite », ton navigateur garde sur cet ordinateur ce que tu as déjà vu : titres, horaires et salles de tes cours, dates limites, identifiants des devoirs, documents et notes. **Jamais la valeur d'une note.** C'est séparé par compte, et **Tout effacer de cet ordinateur** le supprime.
 - Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
 - Les routes qui arrêtent l'application ou créent un raccourci (`/api/quit`, `/api/raccourci`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
 - Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal et ton `config.py`).

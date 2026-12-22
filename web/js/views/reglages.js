@@ -114,6 +114,7 @@ export async function viewSettings() {
     if (!await confirmModal(modale)) return;
     try {
       await postJSON("/api/reset", { confirm: true });
+      state.me.reperes = null;   // une réponse encore en route ne doit rien réécrire (features/visite/etat.js)
       try { localStorage.clear(); sessionStorage.clear(); } catch { /* sans stockage */ }
       location.hash = "";
       location.reload();

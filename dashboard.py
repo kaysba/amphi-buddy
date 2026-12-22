@@ -15,6 +15,7 @@ Application (exe PyInstaller) : le même programme, sans console. Réglages, jet
 données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
 import datetime as dt
+import hashlib
 import json
 import logging
 import mimetypes
@@ -46,7 +47,7 @@ LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas impo
 try:
     from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal, pannes,  # noqa: E402
                          raccourci, settings)
-    from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
+    from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET, sans_dates  # noqa: E402
     from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
                                 TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
                                 statut_en_panne)
@@ -484,7 +485,23 @@ def api_me(_q):
     }
     if logged_in():
         me["settings"] = _settings_publics()
+        me["reperes"] = _reperes()
     return me
+
+
+def _empreinte(*morceaux):
+    return hashlib.sha256("\0".join(morceaux).encode()).hexdigest()[:16]
+
+
+def _reperes():
+    """De qui et de quoi vient l'état gardé dans le navigateur (« Depuis ta dernière visite ») : des empreintes, jamais
+    l'identifiant ni le lien ADE. Si l'une change, la page repart d'une première visite."""
+    if DEMO:
+        return demo.reperes(DEMO_SETUP)
+    login = (SESSION["login"] or opt("UNICA_LOGIN") or "").strip().lower()
+    return {"compte": _empreinte(settings.profil()["id"], login),
+            "ade": _empreinte(sans_dates(opt("ADE_ICAL_URL") or "")),
+            "filtre": _empreinte(*sorted(opt("COURS_MASQUES") or []))}
 
 
 def _date(q, key, default):

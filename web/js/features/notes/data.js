@@ -1,35 +1,31 @@
-/* Notes : lecture du relevé, notes nouvelles (localStorage) et mot de passe redemandé. */
+/* Notes : lecture du relevé, notes nouvelles et mot de passe redemandé. */
 import { $ } from "../../core/dom.js";
-import { DAY } from "../../core/dates.js";
 import { api, store, refreshMe } from "../../core/api.js";
+import { suivre } from "../visite/comparer.js";
+import { ecrireEtat, lireEtat, reprendreAnciennesNotes } from "../visite/etat.js";
 
 export const notesData = (sem) => api(`/api/notes${sem ? `?semestre=${sem}` : ""}`, { source: "notes", maxAge: 600000 });
 
-// Évaluations déjà vues (localStorage, facultatif). Au tout premier affichage, seules les notes
-// récentes comptent comme nouvelles : on ne signale pas tout l'historique.
-const SEEN_KEY = "notes.seen";
-function loadSeen() {
-  try { const v = JSON.parse(localStorage.getItem(SEEN_KEY)); return Array.isArray(v) ? new Set(v) : null; } catch { return null; }
-}
-function saveSeen(set) {
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...set])); } catch { /* stockage indisponible */ }
-}
+// Évaluations déjà vues, gardées par compte (features/visite/etat.js) : seulement leurs identifiants. À la première visite,
+// tout est vu ; une note reste nouvelle 7 jours. La pastille du menu et le bloc de l'accueil lisent tous deux newEvals.
+const PREFIXE = "n|";
 function gradedEvals(releve) {
   return releve.modules.flatMap((m) => m.evaluations.filter((e) => e.note != null));
 }
-export function newEvals(releve) {
-  const graded = gradedEvals(releve);
-  let seen = loadSeen();
-  if (!seen) {
-    seen = new Set(graded.filter((e) => !e.date || Date.now() - new Date(`${e.date}T12:00:00`) > 4 * DAY).map((e) => e.id));
-    saveSeen(seen);
-  }
-  return new Set(graded.filter((e) => !seen.has(e.id)).map((e) => e.id));
+// `fige` : relevé d'avant une panne. On le lit sans rien enregistrer.
+export function newEvals(releve, fige = false) {
+  const graded = gradedEvals(releve), etat = lireEtat();
+  const vues = etat.notes || (fige ? null : reprendreAnciennesNotes()) || graded.map((e) => e.id);
+  const seen = new Set(vues);
+  const { depuis, actifs, perimes } = suivre(etat.depuis, PREFIXE,
+    graded.filter((e) => !seen.has(e.id)).map((e) => ({ cle: `${PREFIXE}${e.id}`, id: e.id })), Date.now());
+  if (!fige) ecrireEtat({ ...etat, notes: [...vues, ...perimes.map((x) => x.id)], depuis });
+  return new Set(actifs.map((x) => x.id));
 }
 export function markSeen(releve) {
-  const seen = loadSeen() || new Set();
-  gradedEvals(releve).forEach((e) => seen.add(e.id));
-  saveSeen(seen);
+  const etat = lireEtat(), graded = gradedEvals(releve);
+  const { depuis } = suivre(etat.depuis, PREFIXE, [], Date.now());
+  ecrireEtat({ ...etat, notes: [...new Set([...(etat.notes || []), ...graded.map((e) => e.id)])], depuis });
   $("#nav-notes").textContent = "";
 }
 
