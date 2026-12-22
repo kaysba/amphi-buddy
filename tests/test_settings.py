@@ -63,6 +63,7 @@ class DossierCache(unittest.TestCase):
     """Dossier de données dans un dossier temporaire, settings.json relu depuis là."""
 
     def setUp(self):
+        load_dashboard()   # avant settings.charger() : son premier import (démo) remet les réglages en mémoire seule
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.cache_dir = os.path.join(self.tmp, ".cache")
