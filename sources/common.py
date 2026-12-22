@@ -39,6 +39,10 @@ class ServiceIndisponible(SourceError):
         super().__init__(f"{service} est indisponible ({raison}). {conseil}")
 
 
+class DocumentManquant(SourceError):
+    """Un document de cours qui n'a pas pu être récupéré, alors que le service répond. Le message complète « Il manque X : … »."""
+
+
 def statut_en_panne(status):
     return status >= 500 or status == 429
 

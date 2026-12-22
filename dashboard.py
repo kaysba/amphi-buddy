@@ -14,6 +14,7 @@ Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (c
 Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
 données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
+import atexit
 import datetime as dt
 import hashlib
 import json
@@ -25,6 +26,7 @@ import secrets
 import shutil
 import socketserver
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -46,7 +48,7 @@ LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas impo
 
 try:
     from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal, pannes,  # noqa: E402
-                         raccourci, settings)
+                         raccourci, revisions, settings)
     from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET, sans_dates  # noqa: E402
     from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
                                 TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
@@ -293,12 +295,37 @@ def api_reset(payload):
     """« Tout effacer de cet ordinateur » : session, jetons et réglages (tout le dossier de données)."""
     if payload.get("confirm") is not True:
         raise settings.ReglageInvalide("Confirmation manquante.")
+    revisions.effacer(_dossier_revisions())     # en premier : s'il reste un document ouvert, on le dit et rien d'autre n'est effacé
     api_logout()
     if not DEMO:
         _effacer_donnees(common.CACHE_DIR)
         LOG.info("Données effacées à la demande de l'utilisateur.")
     settings.oublier()
     return {"ok": True}
+
+
+# ── Réviser avec mon IA ─────────────────────────────────────
+def _dossier_revisions():
+    """Dans le dossier de données. En démo, un dossier temporaire supprimé à l'arrêt : la démo n'écrit jamais chez l'utilisateur."""
+    if not DEMO:
+        return os.path.join(common.CACHE_DIR, revisions.DOSSIER)
+    if not DEMO_STATE.get("dossier"):
+        DEMO_STATE["dossier"] = tempfile.mkdtemp(prefix="amphi-buddy-demo-")
+        atexit.register(shutil.rmtree, DEMO_STATE["dossier"], True)
+    return os.path.join(DEMO_STATE["dossier"], revisions.DOSSIER)
+
+
+def api_reviser(payload):
+    """Copie les documents choisis pour un DS dans son dossier. N'ouvre rien : la page copie d'abord la consigne, tant qu'elle
+    est au premier plan (sinon le navigateur refuse)."""
+    if DEMO:
+        pannes.simuler("moodle")
+    return revisions.preparer(_dossier_revisions(), payload.get("cours"), payload.get("debut"), payload.get("fichiers"),
+                              demo.lire_fichier if DEMO else moodle.lire_fichier)
+
+
+def api_reviser_ouvrir(payload):
+    return revisions.ouvrir(_dossier_revisions(), payload.get("cours"), payload.get("debut"))
 
 
 def api_raccourci():
@@ -630,6 +657,8 @@ POST_ROUTES = {
     "/api/settings/ade": api_settings_ade,
     "/api/reset": api_reset,
     "/api/calendar/key": api_calendar_key,
+    "/api/reviser": api_reviser,
+    "/api/reviser/ouvrir": api_reviser_ouvrir,
 }
 
 ROUTES = {
@@ -661,6 +690,8 @@ class Serveur(ThreadingHTTPServer):
 
 # POST réservés à la page elle-même : l'en-tête Origin est obligatoire (voir do_POST).
 POST_ORIGINE_OBLIGATOIRE = ("/api/quit", "/api/raccourci")
+# Même exigence, plus la session et un corps JSON : ces routes écrivent des fichiers ou ouvrent un dossier.
+POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -761,6 +792,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuser()
         if self.path in POST_ORIGINE_OBLIGATOIRE:
             return self._post_page_seule()
+        if self.path in POST_ORIGINE_ET_SESSION and not appli.origine_locale(origin, self.server.server_address[1]):
+            return self._refuser()
         depot_post = re.fullmatch(r"/api/assignments/(\d+)/(draft|submit|delete-file)", self.path)
         if depot_post:
             return self._depot_post(int(depot_post.group(1)), depot_post.group(2))
@@ -1047,7 +1080,6 @@ def main():
             _fatal(f"Amphi Buddy tourne déjà sur le port {port} : lance la démo sur un autre port (--demo --port 8790).")
         _port_occupe(port, e)
     if not DEMO:
-        import atexit
         init_session()
         atexit.register(forget_unless_remembered)
     PORT_ACTUEL[0] = port

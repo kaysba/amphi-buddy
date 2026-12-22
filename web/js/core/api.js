@@ -83,12 +83,12 @@ export function errorBox(e, what) {
 
 export const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<div class="skel" style="width:${92 - i * 14}%"></div>`).join("");
 
-export function toast(msg) {
+export function toast(msg, duree = 2400) {
   const t = $("#toast");
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+  toast._t = setTimeout(() => t.classList.remove("show"), duree);
 }
 
 /* ── Données communes ──────────────────────────────────── */

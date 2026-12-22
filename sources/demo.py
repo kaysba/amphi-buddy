@@ -6,6 +6,8 @@ import time
 import zipfile
 from urllib.parse import quote
 
+from .common import DocumentManquant
+
 T0 = time.time()                      # les dates des devoirs et des documents partent du lancement : elles ne bougent pas ensuite
 LANCEMENT = secrets.token_hex(4)      # chaque démo repart du même état « déjà vu » (voir reperes)
 
@@ -309,6 +311,18 @@ def file_bytes(url):
     i, nom = url[len("demo://"):].split("/", 1)   # i : id du devoir, ou « doc » pour un document de cours
     data = (_state(int(i))["fichiers"].get(nom) if i != "doc" else None) or _demo_file(nom)
     return data, ("application/pdf" if nom.endswith(".pdf") else "application/zip" if nom.endswith(".zip") else "text/plain; charset=utf-8")
+
+
+INTROUVABLE = "demo://doc/TD3 – Correction.pdf"     # R3.06 : pour voir ce que donne un document retiré par le prof
+
+
+def lire_fichier(url):
+    """Comme Moodle.lire_fichier, pour « Réviser avec mon IA »."""
+    if not url.startswith("demo://doc/"):
+        raise DocumentManquant("ce n'est pas un fichier de ton Moodle")
+    if url == INTROUVABLE:
+        raise DocumentManquant("introuvable sur Moodle")
+    yield file_bytes(url)[0]
 
 
 def mails():
