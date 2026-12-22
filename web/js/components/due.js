@@ -3,7 +3,7 @@ import { esc } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { fDate, fShortMonth, countdown } from "../core/dates.js";
 import { subjectOf, subjTag } from "../core/subjects.js";
-import { actionDevoir } from "../core/devoirs.js";
+import { DEPOT_INTERDIT, actionDevoir } from "../core/devoirs.js";
 
 export const depotStore = {};            // id du devoir -> devoir (pour le panneau)
 export const knownFiles = new Map();     // nom de fichier (minuscules) -> devoir où il a déjà été rendu (cette session)
@@ -38,8 +38,10 @@ export function dueRow(a) {
   const action = quoi === "rendu" ? `<a class="btn ghost" href="${esc(a.url)}" target="_blank" rel="noopener">Voir le dépôt</a>`
     : quoi === "panneau" ? `<button class="btn${hot}" type="button" data-depot="${a.id}">${icon("upload")}Déposer</button>`
     : quoi === "ferme" ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener">${icon("external")}Voir sur Moodle</a>`
+    : quoi === "interdit" ? `<a class="btn${hot}" href="${esc(a.url)}" target="_blank" rel="noopener">${icon("external")}Rendre sur Moodle</a>`
     : `<a class="btn${hot}" href="${esc(a.submitUrl)}" target="_blank" rel="noopener">${icon("upload")}Déposer</a>`;
-  const closed = quoi === "ferme" ? `<span class="due-closed">${esc(a.depot.raison_fermeture)}</span>` : "";
+  const raison = quoi === "ferme" ? a.depot.raison_fermeture : quoi === "interdit" ? DEPOT_INTERDIT : "";
+  const closed = raison ? `<span class="due-closed">${esc(raison)}</span>` : "";
   return `<div class="due${done ? " done" : late ? " late" : soon ? " soon" : ""}">
     <div class="due-date">${d ? `<b>${d.getDate()}</b><span>${esc(fShortMonth.format(d))}</span>` : "<b>–</b>"}</div>
     <div><a class="due-name" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>

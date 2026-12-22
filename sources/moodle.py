@@ -20,14 +20,18 @@ DENIED = ("Le Moodle de l'IUT n'autorise pas le dépôt depuis l'extérieur. "
 # Codes d'erreur Moodle qui signifient « ce service n'est pas autorisé pour l'app mobile ».
 DENIED_CODES = {"accessexception", "webservice_access_exception", "nofileupload", "servicenotavailable",
                 "invalidrecord", "functionnotfound", "unknownfunction", "disabled"}
+# Ce que Moodle annonce sur une opération (capacites). « inconnu » : il n'en dit rien, on essaie comme avant.
+AUTORISE, INTERDIT, INCONNU = "autorise", "interdit", "inconnu"
 
 
 class Moodle:
-    """Les options (adresse, jeton manuel, cours masqués) sont relues à chaque usage avec opt()."""
+    """Les options (adresse, jeton manuel, cours masqués) sont relues à chaque usage avec opt().
+    garder_jeton=False (--check-moodle) : token() et call() ne lisent, n'écrivent et n'effacent aucun jeton sur le disque."""
 
-    def __init__(self, session=None, login="", password=""):
+    def __init__(self, session=None, login="", password="", garder_jeton=True):
         self.session = session or Session()
         self.login, self.password = login, password
+        self.garder_jeton = garder_jeton
         self._token = None
         self._site = None
         self._calendar_ok = None
@@ -50,17 +54,22 @@ class Moodle:
     def token(self):
         if self.manual_token:
             return self.manual_token
+        if not self._token and self.garder_jeton:
+            self.reprendre_jeton()
         if self._token:
-            return self._token
-        saved = load_secret(TOKEN_FILE)
-        if saved and saved.get("base") == self.base:
-            self._token = saved["token"]
             return self._token
         if not (self.login and self.password):
             raise SourceError("SESSION_EXPIRED")
         self._token = self._token_via_sso()
-        save_secret(TOKEN_FILE, {"base": self.base, "token": self._token, "date": int(time.time())})
+        if self.garder_jeton:
+            save_secret(TOKEN_FILE, {"base": self.base, "token": self._token, "date": int(time.time())})
         return self._token
+
+    def reprendre_jeton(self):
+        """Reprend le jeton de la session enregistrée, s'il vient bien de ce Moodle."""
+        saved = load_secret(TOKEN_FILE)
+        if saved and saved.get("base") == self.base:
+            self._token = saved["token"]
 
     def _token_via_sso(self):
         s = self.session
@@ -113,7 +122,8 @@ class Moodle:
             if code == "invalidtoken" and not self.manual_token:
                 # Le jeton est vraiment mort : on le jette. Réessayer n'a de sens que si un nouveau est possible.
                 self._token = None
-                delete_secret(TOKEN_FILE)
+                if self.garder_jeton:
+                    delete_secret(TOKEN_FILE)
                 if not (self.login and self.password):
                     raise SourceError("SESSION_EXPIRED")
                 if _retry:
@@ -128,6 +138,22 @@ class Moodle:
         if not self._site:
             self._site = self.call("core_webservice_get_site_info")
         return self._site
+
+    def capacites(self):
+        """Ce que Moodle annonce pour le dépôt depuis l'appli : {"envoi", "brouillon", "remise"}, chacun AUTORISE, INTERDIT
+        ou INCONNU. Lu dans site() : aucune requête de plus, et rien n'est essayé."""
+        infos = self.site()
+        try:
+            envoi = AUTORISE if int(infos["uploadfiles"]) else INTERDIT
+        except (KeyError, TypeError, ValueError):
+            envoi = INCONNU
+        fonctions = infos.get("functions")
+        noms = {f.get("name") for f in fonctions if isinstance(f, dict)} - {None} if isinstance(fonctions, list) else set()
+
+        def fonction(nom):          # la liste contient au moins celle qu'on vient d'appeler : vide, elle ne dit rien
+            return INCONNU if not noms else AUTORISE if nom in noms else INTERDIT
+        return {"envoi": envoi, "brouillon": fonction("mod_assign_save_submission"),
+                "remise": fonction("mod_assign_submit_for_grading")}
 
     def profile_mail(self):
         """Adresse mail du profil Moodle, ou "" si l'université refuse cette fonction à l'app mobile."""
@@ -233,9 +259,10 @@ class Moodle:
             list(pool.map(resolve, items))
         if new_cache:
             save_secret(STATUS_FILE, {**cached, **new_cache})
-        site_limit = self._site_upload_limit()
+        site_limit, capacites = self._site_upload_limit(), self.capacites()
         for item in items:
-            item["depot"] = _depot(raws[item["id"]], item["status"], details.get(item["id"]), now, site_limit, self.base)
+            item["depot"] = {**_depot(raws[item["id"]], item["status"], details.get(item["id"]), now, site_limit, self.base),
+                             "capacites": capacites}
         items.sort(key=lambda i: (i["due"] == 0, i["due"]))
         return items
 
@@ -291,7 +318,8 @@ class Moodle:
         st = self.call("mod_assign_get_submission_status", assignid=assign_id)
         status, graded = _status_of(st)
         return {"id": assign_id, "status": status, "graded": graded,
-                "depot": _depot(a, status, st, time.time(), self._site_upload_limit(), self.base)}
+                "depot": {**_depot(a, status, st, time.time(), self._site_upload_limit(), self.base),
+                          "capacites": self.capacites()}}
 
     def _refuse(self, e):
         """Transforme un refus du site (fonction ou envoi non autorisés) en message clair."""

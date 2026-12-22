@@ -7,6 +7,7 @@ import { emit } from "../../core/events.js";
 import { openModal } from "../../core/modal.js";
 import { subjectOf, subjTag } from "../../core/subjects.js";
 import { depotStore, disableDepot, rememberFiles } from "../../components/due.js";
+import { actionsDepot, apresBrouillon } from "./actions.js";
 import { fmtSize, fmtWhen, plural, typeLabel, constraints, checkFile, flags } from "./checks.js";
 import { previewItem } from "./preview.js";
 import { fichiersGardes, mettreDeCote, reprendre } from "./reprise.js";
@@ -57,11 +58,7 @@ function renderForm(st) {
   const info = !ex.length || !st.staged.length ? ""
     : st.garder ? (ex.length > 1 ? `Ajouté aux ${ex.length} fichiers déjà déposés.` : "Ajouté au fichier déjà déposé.")
       : "Ces fichiers remplaceront ton dépôt actuel.";
-  const actions = d.remise_requise
-    ? `<button class="btn" type="button" data-act="save"${st.staged.length && !st.busy ? "" : " disabled"}>Enregistrer le brouillon</button>
-       <button class="btn danger" type="button" data-act="review"${d.statut === "brouillon" && !st.staged.length && !st.busy ? "" : " disabled"}
-         title="${d.statut === "brouillon" && !st.staged.length ? "" : "Enregistre d'abord ton brouillon"}">Rendre définitivement</button>`
-    : `<button class="btn danger" type="button" data-act="review"${st.staged.length && !st.busy ? "" : " disabled"}>Déposer</button>`;
+  const { note, boutons } = actionsDepot(st);
   return `${head(st)}<div class="dp-body">
     <p class="dp-rules">${esc(constraints(d))}</p>
     ${st.msg ? `<p class="dp-ok" role="status">${esc(st.msg)}</p>` : ""}
@@ -82,8 +79,9 @@ function renderForm(st) {
     ${info ? `<p class="dp-note" role="status">${esc(info)}${st.garder && countKept + st.staged.length > d.max_fichiers ? " (trop de fichiers pour ce devoir : choisis « Remplacer »)" : ""}</p>` : ""}
     ${st.busy ? `<div class="dp-prog"><div class="dp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${st.pct || 0}"><i style="width:${st.pct || 0}%"></i></div>
       <p id="dp-prog-txt">${st.pct >= 100 ? "Enregistrement dans Moodle…" : `Envoi… ${st.pct || 0} %`}</p></div>` : ""}
+    ${note ? `<p class="dp-note">${esc(note)}</p>` : ""}
   </div>
-  <footer class="dp-foot"><a class="linkish" href="${esc(a.url)}" target="_blank" rel="noopener">Voir sur Moodle</a><span class="dp-spacer"></span>${actions}</footer>`;
+  <footer class="dp-foot"><a class="linkish" href="${esc(a.url)}" target="_blank" rel="noopener">Voir sur Moodle</a><span class="dp-spacer"></span>${boutons}</footer>`;
 }
 
 /* Vue 2 : écran rouge de vérification avant la remise définitive. */
@@ -265,10 +263,10 @@ function openDepot(id, repris) {   // repris : dépôt mis de côté par une ses
       await run(async () => {
         const r = await sendFiles();
         st.depot = r.depot; st.staged = []; st.dirty = true; st.busy = false; st.result = "draft";
-        st.msg = `Brouillon enregistré · ${plural(r.depot.fichiers_actuels.length, "fichier")}. Tu peux encore le modifier ou le rendre définitivement.`;
+        st.msg = `Brouillon enregistré · ${plural(r.depot.fichiers_actuels.length, "fichier")}. ${apresBrouillon(r.depot)}`;
         const missing = st.sent.filter((n) => !r.depot.fichiers_actuels.some((f) => f.nom === n));
         if (missing.length || r.depot.statut !== "brouillon") { st.view = "done"; st.result = "draft"; }
-        render("[data-act=review]");
+        render("[data-act=review], #dp-moodle");
       });
     } else if (act === "del") {
       const f = existing(st)[i];

@@ -210,9 +210,31 @@ def _depot(i, now=None):
             "ouvert": not raison, "raison_fermeture": raison, "remise_requise": remise, "declaration": decl,
             "texte_declaration": "Ce travail est le mien : je n'ai pas copié celui d'un autre étudiant ni d'une IA "
                                  "sans l'avoir indiqué.",
-            "statut": st["statut"], "modifie": int(st["modifie"]),
+            "statut": st["statut"], "modifie": int(st["modifie"]), "capacites": capacites(),
             "fichiers_actuels": [{"nom": n, "taille": len(b), "url": f"demo://{i}/{n}", "modifie": int(st["modifie"])}
                                  for n, b in st["fichiers"].items()]}
+
+
+INTERDITS = {}     # --interdit remise : ce que le Moodle de la démo refuse, {"remise": "interdit"}
+
+
+def lire_interdits(argv):
+    """--interdit envoi, brouillon ou remise ; virgules permises."""
+    out = {}
+    for i, a in enumerate(argv):
+        if a != "--interdit" and not a.startswith("--interdit="):
+            continue
+        valeur = a.split("=", 1)[1] if "=" in a else argv[i + 1] if i + 1 < len(argv) else ""
+        for nom in valeur.split(","):
+            if nom not in ("envoi", "brouillon", "remise"):
+                raise ValueError(f"opération inconnue : {nom!r}")
+            out[nom] = "interdit"
+    return out
+
+
+def capacites():
+    """Même format que Moodle.capacites()."""
+    return {"envoi": "autorise", "brouillon": "autorise", "remise": "autorise", **INTERDITS}
 
 
 def _ROWS():  # noqa: N802
