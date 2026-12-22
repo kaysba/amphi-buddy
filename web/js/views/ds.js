@@ -14,9 +14,11 @@ import { afficherDocuments, notesHTML } from "../features/ds/blocs.js";
 import { brancherCurseur, enjeuHTML } from "../features/ds/curseur.js";
 import { preparerEnjeu } from "../features/ds/enjeu.js";
 import { bindNotesLogin, notesData, notesLoginForm } from "../features/notes/data.js";
+import { ouvrirRevision } from "../features/reviser/modale.js";
 
 // Ce que l'étudiant a réglé sur la page : gardé quand elle est redessinée, oublié quand il change de DS.
-let page = { cle: "", note: 10, ouverts: {} };
+// ds : le créneau de l'emploi du temps, une fois connu.
+let page = { cle: "", note: 10, ouverts: {}, ds: null };
 let minuterie = 0;
 const MONTREES = 3;   // séances citées avant « puis N autres »
 
@@ -53,6 +55,7 @@ function chargerTete(box, demande, reponse) {
     const { etat, ds } = trouverDS(evs, demande, new Date());
     if (etat === "passe") { passe(); return; }
     if (etat === "introuvable") { introuvable(alerte); return; }
+    page.ds = ds;
     box.innerHTML = alerte + teteHTML(ds, new Date(), seancesTexte(evs, ds, new Date()));
     minuterie = setInterval(() => {   // seulement ces deux textes : le reste de la page ne bouge pas
       if (!box.isConnected) { clearInterval(minuterie); return; }
@@ -97,21 +100,23 @@ export function viewDS() {
   if (!demande) { introuvable(); return; }
   if (trouverDS(null, demande, now).etat === "passe") { passe(); return; }
   const cle = `${demande.cours}|${+demande.debut}`;
-  if (page.cle !== cle) page = { cle, note: 10, ouverts: {} };
+  if (page.cle !== cle) page = { cle, note: 10, ouverts: {}, ds: null };
 
   // Les requêtes partent ensemble, tout de suite : « Actualiser » et « Réessayer » ne forcent que celles-là.
   const emploi = Promise.all(tranches(demande.debut, now).map(([de, a]) => planning(de, a)));
   const documents = resources(), releve = notesData();
 
-  const bloc = (id, titre, lien = "") => `<section class="ds-bloc" aria-labelledby="ds-t-${id}"><div class="h2"><h2 id="ds-t-${id}">${titre}</h2>${lien}</div><div id="ds-${id}">${skel(4)}</div></section>`;
+  const bloc = (id, titre, lien = "", avant = "") => `<section class="ds-bloc" aria-labelledby="ds-t-${id}"><div class="h2"><h2 id="ds-t-${id}">${titre}</h2>${lien}</div>${avant}<div id="ds-${id}">${skel(4)}</div></section>`;
   main.innerHTML = `<div class="ds-page">
     <a class="btn ghost ds-retour" href="#/">${icon("left")}Aujourd'hui</a>
     <header id="ds-tete"></header>
     <div class="ds-cols">
-      ${bloc("docs", "À réviser", '<span id="ds-lien"></span>')}
+      ${bloc("docs", "À réviser", '<span id="ds-lien"></span>', '<p class="ds-ia"><button class="btn primary" type="button" id="ds-ia">Réviser avec mon IA</button></p>')}
       <div>${bloc("enjeu", "L'enjeu")}${bloc("notes", "Tes notes dans cette matière", '<a href="#/notes">Relevé</a>')}</div>
     </div></div>`;
   chargerTete($("#ds-tete"), demande, emploi);
   chargerDocuments($("#ds-docs"), $("#ds-lien"), demande.cours, documents);
   chargerNotes($("#ds-enjeu"), $("#ds-notes"), demande, releve);
+  // Toujours là, même si Moodle ou l'emploi du temps ne répond pas : la consigne seule reste utile.
+  $("#ds-ia").addEventListener("click", () => ouvrirRevision({ ds: page.ds || trouverDS(null, demande, now).ds, cours: demande.cours, documents, releve }));
 }

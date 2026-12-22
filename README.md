@@ -42,7 +42,7 @@ Les applications Python empaquetées sont parfois prises à tort pour des virus,
 
 ### Où sont mes données ?
 
-Réglages, jetons de session et journal sont dans un dossier à toi, qui ne change pas quand tu mets à jour l'application :
+Réglages, jetons de session, journal et documents préparés pour réviser sont dans un dossier à toi, qui ne change pas quand tu mets à jour l'application :
 
 | Système | Dossier |
 |---|---|
@@ -130,7 +130,7 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans
 - **Couleurs des matières** : une couleur par matière, et **Couleurs par défaut**. La section repliée **Avancé** permet de modifier les motifs qui reconnaissent chaque matière.
 - **Affichage** : thème (système, clair, sombre) et cours Moodle à masquer (un mot par ligne).
 - **Avancé** : durées de cache et port (pris en compte au prochain lancement).
-- **Tout effacer de cet ordinateur** : supprime la session, les jetons et tous les réglages ; l'assistant revient.
+- **Tout effacer de cet ordinateur** : supprime la session, les jetons, les documents préparés pour réviser et tous les réglages ; l'assistant revient.
 
 ![Page Réglages](docs/captures/reglages.png)
 
@@ -183,6 +183,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - **Aujourd'hui** : cours en cours ou à venir, frise de la journée, prochains devoirs à rendre (puis les retards qu'on peut encore déposer), derniers mails.
 - **Depuis ta dernière visite** : en haut d'Aujourd'hui, ce qui a changé depuis la dernière fois : salle, cours ajouté, annulé ou déplacé (14 prochains jours), nouvelle note (sans sa valeur), devoir, date limite, document. Un clic mène au bon endroit ; **C'est vu** vide le bloc, et chaque ligne s'efface au bout de 7 jours. À la toute première visite, il n'y a rien à comparer : le bloc n'apparaît pas.
 - **Préparer un DS** : depuis la carte « DS à venir » ou la bulle d'un DS dans le planning. Le compte à rebours et les séances qu'il te reste, les documents du cours à cocher au fur et à mesure (annales d'abord), et un curseur qui montre ce que ta note changerait dans la matière et dans chaque UE. Les cases « Revu » restent sur ton ordinateur ; rien n'est envoyé.
+- **Réviser avec mon IA** : sur la page d'un DS. Choisis un quiz, une fiche, un DS blanc ou une explication, coche les documents : l'application les télécharge dans un dossier, copie une consigne que tu peux modifier, et ouvre le dossier. Tu glisses les fichiers dans l'IA que tu utilises déjà (ChatGPT, Claude, Gemini, Le Chat…) et tu colles la consigne. L'application n'appelle aucune IA et ne lui envoie rien. L'IA peut se tromper, et ces documents appartiennent à tes profs : ne les publie pas.
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
 - **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
@@ -198,8 +199,10 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - Tes réglages sont dans `settings.json`, dans [ton dossier de données](#où-sont-mes-données-) (lien ADE, adresse mail, couleurs, cours masqués, thème, options avancées), lisible par toi seul. **Jamais ton mot de passe.** Les jetons Moodle et Outlook y sont aussi.
 - Le lien ADE contient un jeton personnel : la page ne l'affiche jamais en entier, et le journal (`amphi-buddy.log`) masque les jetons, clés et liens personnels. Ne partage pas ton dossier de données ni des captures où ils apparaîtraient.
 - Pour « Depuis ta dernière visite », ton navigateur garde sur cet ordinateur ce que tu as déjà vu : titres, horaires et salles de tes cours, dates limites, identifiants des devoirs, documents et notes. **Jamais la valeur d'une note.** C'est séparé par compte, et **Tout effacer de cet ordinateur** le supprime.
+- **Réviser avec mon IA** : la consigne contient la matière, le DS, les noms des fichiers et, seulement si tu coches la case, tes notes dans cette matière. Jamais ton nom, ton identifiant, ton groupe, ton classement, ton mail ni ton lien ADE. Relis-la quand même : un nom de fichier ou un titre écrit par un prof y est repris tel quel. Les liens vers les IA ouvrent leur page d'accueil, sans rien dans l'adresse.
+- Les documents préparés sont dans le sous-dossier `revisions` de ton dossier de données, un dossier par DS : 20 fichiers et 200 Mo au maximum, uniquement depuis ton Moodle. Préparer à nouveau le même DS remplace tout le contenu de son dossier, y compris ce que tu y aurais ajouté.
 - Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
-- Les routes qui arrêtent l'application ou créent un raccourci (`/api/quit`, `/api/raccourci`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
+- Les routes qui arrêtent l'application, créent un raccourci ou préparent un dossier de révision (`/api/quit`, `/api/raccourci`, `/api/reviser`, `/api/reviser/ouvrir`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
 - Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal et ton `config.py`).
 - **Ancienne installation** : si tu utilisais les sources avec un dossier `.cache/`, il est déplacé une seule fois vers le dossier de données au premier lancement (noté dans le journal). Rien à refaire.
 
@@ -228,7 +231,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 | Option | Effet |
 |---|---|
-| `--demo` | Données fictives, sans compte. Rien n'est écrit sur le disque. |
+| `--demo` | Données fictives, sans compte. Rien n'est écrit dans ton dossier de données ; les documents fictifs de « Réviser avec mon IA » vont dans un dossier temporaire, supprimé quand tu quittes l'application. |
 | `--demo --setup` | L'assistant de premier lancement, en démo (le lien ADE fictif est accepté). |
 | `--demo --panne notes` | Simule un service en panne : `notes`, `moodle`, `ade` ou `mail`. `notes:20` : la panne commence après 20 s (le temps de charger les données) ; `notes:20-60` : le service revient à 60 s. |
 | `--demo --interdit remise` | Simule un Moodle qui refuse une étape du dépôt : `envoi`, `brouillon` ou `remise`. |
