@@ -19,6 +19,17 @@
 .home-body .h2 { margin-bottom: var(--s4); }
 .home-body .h2 h2 { font-size: var(--fs-xl); letter-spacing: -0.025em; }
 
+/* ── Depuis ta dernière visite : cinq lignes au plus, serrées, pour que « À rendre » reste à l'écran ── */
+.home-body > .visite { margin-bottom: var(--s6); }
+.visite-top { display: flex; align-items: baseline; gap: var(--s4); margin-bottom: var(--s1); }
+.visite-top h2 { flex: 1; margin: 0; font-size: var(--fs-md); font-weight: 600; }
+.visite-top button { padding: var(--s1) 0; border: 0; background: none; font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+.visite ul { margin: 0; padding: 0; list-style: none; }
+.visite li a { display: flex; align-items: center; gap: var(--s2); min-height: 26px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.35; }
+.visite li a .i { flex: none; color: var(--muted); }
+.visite li a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visite li a:hover span { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+
 /* ── Rail Notes ─────────────────────────────────────────── */
 .notes-col { grid-area: notes; min-width: 0; background: var(--wash); border-left: 1px solid var(--line); }
 .notes-col .notes-card { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: var(--s8); border: 0; }
@@ -92,6 +103,11 @@
   .home-grid > .head, .home-body { padding-inline: var(--s4); }
   .home-grid > .head { padding-block: var(--s4) var(--s3); }
   .home-grid > .head p { font-size: var(--fs-md); }
+  .visite-top { flex-wrap: wrap; column-gap: var(--s4); row-gap: 0; }
+  .visite-top h2 { flex-basis: 100%; }
+  .visite-top button { min-height: 36px; }
+  .visite li a { min-height: 36px; padding-block: var(--s1); }
+  .visite li a span { white-space: normal; }
   .notes-col { width: calc(100% - 2 * var(--s4)); margin-bottom: var(--s12); }
   .notes-col .notes-card { padding: var(--s4); }
   .ue-list { column-gap: var(--s4); }

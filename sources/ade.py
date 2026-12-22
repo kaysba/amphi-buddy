@@ -71,13 +71,17 @@ def _download(url):
         raise ServiceIndisponible("ADE", raison_reseau(e))
 
 
-def _with_dates(url, start, end):
-    """Remplace firstDate/lastDate dans l'URL ADE pour couvrir la période demandée."""
+def sans_dates(url, ajout=()):
+    """Lien ADE sans sa période : ce qui désigne l'emploi du temps, quelle que soit la date où il a été copié."""
     parts = urllib.parse.urlsplit(url)
     q = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
-    q = [(k, v) for k, v in q if k not in ("firstDate", "lastDate", "nbWeeks")]
-    q += [("firstDate", start.isoformat()), ("lastDate", end.isoformat())]
+    q = [(k, v) for k, v in q if k not in ("firstDate", "lastDate", "nbWeeks")] + list(ajout)
     return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(q)))
+
+
+def _with_dates(url, start, end):
+    """Remplace firstDate/lastDate dans l'URL ADE pour couvrir la période demandée."""
+    return sans_dates(url, [("firstDate", start.isoformat()), ("lastDate", end.isoformat())])
 
 
 def _unescape(v):

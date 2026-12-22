@@ -28,7 +28,7 @@ function badges() {
   }).catch(() => {});
   if (state.me.sources.notes) {
     notesData().then((d) => {
-      const n = d.releve.publie ? newEvals(d.releve).size : 0;
+      const n = d.releve.publie ? newEvals(d.releve, d.panne).size : 0;
       if (location.hash !== "#/notes") $("#nav-notes").textContent = n || "";
     }).catch(() => {});
   }

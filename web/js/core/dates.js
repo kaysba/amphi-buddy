@@ -15,8 +15,8 @@ export const sameDay = (a, b) => a.toDateString() === b.toDateString();
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const longDay = (d) => cap(`${fWeekday.format(d)} ${fDayMonth.format(d)}`);
 
-export function relDay(d) {
-  const diff = Math.round((startOfDay(d) - startOfDay(new Date())) / DAY);
+export function relDay(d, now = new Date()) {
+  const diff = Math.round((startOfDay(d) - startOfDay(now)) / DAY);
   if (diff === 0) return "aujourd'hui";
   if (diff === 1) return "demain";
   if (diff === -1) return "hier";
