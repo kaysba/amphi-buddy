@@ -15,7 +15,8 @@ import secrets
 import time
 import urllib.parse
 
-from .common import SourceError, delete_secret, http_post_json, load_secret, save_secret
+from .common import (DELAI, ERREURS_RESEAU, ServiceIndisponible, SourceError, delete_secret, http_post_json,
+                     load_secret, raison_reseau, save_secret)
 from .defaults import DEFAULTS
 from .journal import LOG
 from .settings import opt
@@ -23,7 +24,9 @@ from .settings import opt
 TOKEN_FILE = "outlook_token.json"
 SCOPE = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access"
 IMAP_HOST = "outlook.office365.com"
-DEMANDES_MAX = 5      # connexions commencées et pas finies (deux clics ne s'annulent pas)
+DEMANDES_MAX = 5
+# Réponses de Microsoft qui veulent dire « il faut se reconnecter » : les seules qui effacent le jeton.
+SESSION_FINIE = ("invalid_grant", "interaction_required", "consent_required")      # connexions commencées et pas finies (deux clics ne s'annulent pas)
 
 # Ce que la page affiche quand Microsoft ne donne pas l'accès. Textes fixes : l'adresse de retour est lisible et
 # fabricable par n'importe qui, rien de ce qu'elle contient n'est réaffiché.
@@ -135,7 +138,7 @@ class Outlook:
         tok = http_post_json(f"{self.authority}/token", {
             "client_id": self.client_id, "grant_type": "authorization_code", "code": q["code"],
             "redirect_uri": demande[1], "code_verifier": demande[0], "scope": SCOPE,
-        })
+        }, service="Outlook")
         if "access_token" not in tok:
             # ici une erreur « access_denied » n'a pas de sens : on ne garde que le numéro, jamais le texte
             raise self._refus(tok.get("error"), tok.get("error_description"))
@@ -170,10 +173,17 @@ class Outlook:
         tok = http_post_json(f"{self.authority}/token", {
             "client_id": self.client_id, "grant_type": "refresh_token",
             "refresh_token": t["refresh_token"], "scope": SCOPE,
-        })
+        }, service="Outlook")                       # panne : ServiceIndisponible, le jeton reste
         if "access_token" not in tok:
-            delete_secret(TOKEN_FILE)
-            raise SourceError("NOT_CONNECTED")
+            erreur = str(tok.get("error") or "")
+            if erreur in SESSION_FINIE:
+                delete_secret(TOKEN_FILE)
+                raise SourceError("NOT_CONNECTED")
+            if erreur in ("temporarily_unavailable", "server_error"):
+                raise ServiceIndisponible("Outlook", "service Microsoft")
+            code = code_microsoft(tok.get("error_description")) or erreur or "réponse inconnue"
+            raise SourceError(f"Microsoft refuse de renouveler la connexion Outlook ({code}). Déconnecte puis "
+                              "reconnecte Outlook dans Réglages.")
         self._store(tok)
         return tok["access_token"]
 
@@ -182,12 +192,19 @@ class Outlook:
         token = self._access_token()
         auth = f"user={self.address}\x01auth=Bearer {token}\x01\x01".encode()
         try:
-            imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=25)
-            imap.authenticate("XOAUTH2", lambda _: auth)
-        except imaplib.IMAP4.error as e:
-            raise SourceError("Outlook a refusé la connexion. Vérifie ton adresse dans Réglages > Mails, ou déconnecte puis "
-                              f"reconnecte Outlook. (détail : {e})")
+            imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=DELAI)
+        except (imaplib.IMAP4.error, *ERREURS_RESEAU) as e:
+            raise ServiceIndisponible("Outlook", raison_reseau(e))
         try:
+            try:
+                imap.authenticate("XOAUTH2", lambda _: auth)
+            except imaplib.IMAP4.abort:                     # sous-classe de IMAP4.error : le serveur a raccroché
+                raise ServiceIndisponible("Outlook", "connexion coupée")
+            except imaplib.IMAP4.error as e:
+                if "UNAVAILABLE" in str(e).upper():
+                    raise ServiceIndisponible("Outlook", "service Microsoft")
+                raise SourceError("Outlook a refusé la connexion. Vérifie ton adresse dans Réglages > Mails, ou "
+                                  f"déconnecte puis reconnecte Outlook. (détail : {e})")
             imap.select("INBOX", readonly=True)
             _, data = imap.uid("search", None, "ALL")
             uids = data[0].split()[-self.count:]
@@ -205,6 +222,8 @@ class Outlook:
             out.sort(key=lambda m: m["date"], reverse=True)
             return {"unread": unread_total, "messages": out,
                     "webmail": "https://outlook.office.com/mail/inbox"}
+        except (imaplib.IMAP4.error, *ERREURS_RESEAU) as e:  # après la connexion : ce n'est plus un refus
+            raise ServiceIndisponible("Outlook", raison_reseau(e))
         finally:
             try:
                 imap.logout()

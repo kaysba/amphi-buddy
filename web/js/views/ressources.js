@@ -5,6 +5,7 @@ import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { subjStyle, subjTag, subjectOf } from "../core/subjects.js";
 import { courseByCode } from "../core/cours.js";
+import { bandeau } from "../components/panne.js";
 
 const res = { course: "all", q: "", cat: "Tout", group: "section" };
 const KIND_LABEL = { pdf: "pdf", slides: "ppt", doc: "doc", sheet: "xls", archive: "zip", code: "code", image: "img", file: "fichier", audio: "son" };
@@ -49,6 +50,7 @@ export async function viewResources() {
   const holder = $("#res");
   try { courses = await resources(); } catch (e) { if (holder.isConnected) holder.innerHTML = errorBox(e, "Moodle"); return; }
   if (!holder.isConnected) return;   // on a quitté la page pendant le chargement
+  holder.insertAdjacentHTML("beforebegin", bandeau("moodle", courses.panne));
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   if (params.has("cours") || params.has("cat")) {   // lien « Annales » : #/ressources?cours=R3.06&cat=Examen
     res.q = "";

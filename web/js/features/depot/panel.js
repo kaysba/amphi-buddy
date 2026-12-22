@@ -232,6 +232,7 @@ function openDepot(id, repris) {   // repris : dépôt mis de côté par une ses
         render();
         return;
       }
+      if (e.code === "service_indisponible") st.dirty = true;   // envoi au résultat inconnu : la liste sera relue
       st.errs = [e.message];
       render(st.view === "review" ? "[data-act=back]" : "#dp-zone");
       return;
@@ -296,6 +297,7 @@ function openDepot(id, repris) {   // repris : dépôt mis de côté par une ses
   render();
   // État à jour depuis Moodle (le panneau ne se fie pas à la liste, qui peut dater de quelques minutes).
   fetch(`/api/assignments/${id}/depot`).then((r) => r.json()).then((s) => {
+    if (s.code === "service_indisponible" && !st.busy && st.view === "form") { st.errs = [s.error]; render(); }
     if (s.depot && !st.busy && st.view === "form") {
       st.depot = s.depot;
       rememberFiles({ ...a, depot: s.depot });

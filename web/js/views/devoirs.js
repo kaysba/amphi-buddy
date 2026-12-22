@@ -2,6 +2,7 @@
 import { assignments, errorBox, skel } from "../core/api.js";
 import { $, main } from "../core/dom.js";
 import { dueRow } from "../components/due.js";
+import { bandeau } from "../components/panne.js";
 
 export async function viewAssignments() {
   main.innerHTML = `<header class="head"><div><h1>Devoirs</h1><p>Dépôts Moodle, du plus urgent au plus lointain</p></div></header><div id="dues">${skel(6)}</div>`;
@@ -9,6 +10,7 @@ export async function viewAssignments() {
   const box = $("#dues");
   try { list = await assignments(); } catch (e) { if (box.isConnected) box.innerHTML = errorBox(e, "Moodle"); return; }
   if (!box.isConnected) return;
+  box.insertAdjacentHTML("beforebegin", bandeau("moodle", list.panne));
   const now = Date.now() / 1000;
   const open = list.filter((a) => a.status !== "rendu");
   const groups = [

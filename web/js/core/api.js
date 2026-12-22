@@ -11,12 +11,19 @@ const illisible = (statut) => ({ error: `Réponse illisible (HTTP ${statut}). Ac
 const status = { moodle: "idle", ade: "idle", notes: "idle", mail: "idle" };
 let forceNext = false;
 export const setForceNext = (v) => { forceNext = v; };
+const RETENIR = 50000;     // service en panne : réponse (ou erreur) gardée un peu moins que la minute entre deux actualisations
+const CHEMINS = { ade: ["/api/planning"], moodle: ["/api/assignments", "/api/resources"], notes: ["/api/notes"], mail: ["/api/mails"] };
+let forceSource = null;
 
 export async function api(path, { maxAge = 300000, source } = {}) {
+  const force = forceNext || (!!source && source === forceSource);
   const hit = store[path];
-  if (!forceNext && hit && Date.now() - hit.t < maxAge) return hit.p;
+  // « Réessayer » a vidé le cache du service : la page et la pastille partagent alors la même nouvelle requête.
+  if (!forceNext && hit && Date.now() - hit.t < (hit.panne ? Math.min(maxAge, RETENIR) : maxAge)) return hit.p;
   const sep = path.includes("?") ? "&" : "?";
-  const p = fetch(path + (forceNext ? `${sep}refresh=1` : "")).catch(injoignable)
+  const entree = { t: Date.now(), panne: false };
+  const enPanne = () => { entree.panne = true; entree.t = Date.now(); };
+  const p = fetch(path + (force ? `${sep}refresh=1` : "")).catch(injoignable)
     .then(async (r) => {
       const data = await r.json().catch(() => illisible(r.status));
       if (!r.ok || data.error) {
@@ -24,28 +31,41 @@ export async function api(path, { maxAge = 300000, source } = {}) {
         e.code = data.code;
         throw e;
       }
-      if (source) setStatus(source, "ok");
+      if (data.panne) enPanne();
+      if (source) setStatus(source, data.panne ? "down" : "ok", data.panne?.message);
       return data;
     })
     .catch((e) => {
-      delete store[path];
+      const down = e.code === "service_indisponible";
+      if (down) enPanne(); else if (store[path] === entree) delete store[path];
       if (e.code === "login_required") { emit("auth-required", "Ta session a expiré. Reconnecte-toi."); throw e; }
       const off = ["mail_not_connected", "notes_login_required", "ade_not_set"].includes(e.code);
-      if (source) setStatus(source, off ? "off" : "err", e.message);
+      if (source) setStatus(source, off ? "off" : down ? "down" : "err", e.message);
+      e.source = source;
       throw e;
     });
-  store[path] = { t: Date.now(), p };
+  entree.p = p;
+  store[path] = entree;
   if (source) setStatus(source, "wait");
   return p;
 }
 
+// « Réessayer » : redemande au serveur les données d'un seul service. `relancer` redessine la page ; les appels qu'il
+// fait à ce service pendant ce temps partent avec refresh=1.
+export function reessayer(source, relancer) {
+  dropStore(...CHEMINS[source]);
+  forceSource = source;
+  try { relancer(); } finally { forceSource = null; }
+}
+export const boutonReessayer = (source) => (source ? `<button class="btn" type="button" data-reessayer="${source}">Réessayer</button>` : "");
+
 export function setStatus(src, s, msg) {
   status[src] = s;
   const labels = { moodle: "Moodle", ade: "Emploi du temps", notes: "Notes", mail: "Outlook" };
-  const text = { ok: "connecté", err: "erreur", wait: "…", off: "non connecté", idle: "" };
+  const text = { ok: "connecté", err: "erreur", down: "indisponible", wait: "…", off: "non connecté", idle: "" };
   $("#sources").innerHTML = Object.keys(labels).map((k) => {
     const st = status[k];
-    const cls = st === "ok" ? "ok" : st === "err" ? "err" : st === "wait" ? "wait" : "";
+    const cls = st === "ok" ? "ok" : st === "err" || st === "down" ? "ko" : st === "wait" ? "wait" : "";
     return `<li title="${esc(k === src && msg ? msg : "")}"><i class="dot ${cls}"></i>${labels[k]}<span>${text[st]}</span></li>`;
   }).join("");
 }
@@ -54,6 +74,9 @@ export function errorBox(e, what) {
   if (e.code === "ade_not_set") {
     return `<div class="empty">Ton emploi du temps n'est pas encore relié au dashboard.
       <p><button class="btn" type="button" data-ade>Ajouter mon lien ADE</button></p></div>`;
+  }
+  if (e.code === "service_indisponible") {
+    return `<div class="err"><b>${esc(what)} : service indisponible</b>${esc(e.message)}<p>${boutonReessayer(e.source)}</p></div>`;
   }
   return `<div class="err"><b>${esc(what)} indisponible</b>${esc(e.message)}</div>`;
 }
@@ -69,11 +92,13 @@ export function toast(msg) {
 }
 
 /* ── Données communes ──────────────────────────────────── */
+// Les listes gardent la marque « panne » de la réponse (données d'avant la panne) : les vues affichent le bandeau.
+const avecPanne = (liste, d) => Object.assign(liste, { panne: d.panne });
 export const planning = (start, end) => api(`/api/planning?start=${iso(start)}&end=${iso(end)}`, { source: "ade" })
-  .then((d) => d.events.map((e) => ({ ...e, s: new Date(e.start), e: new Date(e.end) })));
-export const assignments = () => api("/api/assignments", { source: "moodle" }).then((d) => d.assignments);
+  .then((d) => avecPanne(d.events.map((e) => ({ ...e, s: new Date(e.start), e: new Date(e.end) })), d));
+export const assignments = () => api("/api/assignments", { source: "moodle" }).then((d) => avecPanne(d.assignments, d));
 export const mailsData = () => api("/api/mails", { source: "mail", maxAge: 120000 });
-export const resources = () => api("/api/resources", { source: "moodle", maxAge: 300000 }).then((d) => d.courses);
+export const resources = () => api("/api/resources", { source: "moodle", maxAge: 300000 }).then((d) => avecPanne(d.courses, d));
 
 /* ── Envoi JSON commun (connexion, réglages) ───────────── */
 export async function postJSON(path, body) {

@@ -1,4 +1,5 @@
 """Outils partagés : client HTTP avec cookies, parseur de formulaires, cache."""
+import http.client
 import http.cookiejar
 import json
 import os
@@ -22,6 +23,29 @@ CACHE_DIR = chemins.dossier_donnees()
 
 class SourceError(Exception):
     """Erreur lisible, affichée telle quelle dans le dashboard."""
+
+
+# ── Pannes ───────────────────────────────────────────────────
+DELAI = 25                                              # secondes d'attente d'une réponse
+ERREURS_RESEAU = (OSError, http.client.HTTPException)   # délai dépassé, coupure, DNS, réponse tronquée
+
+
+class ServiceIndisponible(SourceError):
+    """Panne d'un service : 5xx, délai dépassé, page inattendue. Elle ne dit rien de la session : on ne redemande rien,
+    on n'efface rien. Le message ne reprend jamais l'adresse (elle peut contenir un jeton)."""
+    status = 503
+
+    def __init__(self, service, raison, conseil="Réessaie dans quelques minutes."):
+        super().__init__(f"{service} est indisponible ({raison}). {conseil}")
+
+
+def statut_en_panne(status):
+    return status >= 500 or status == 429
+
+
+def raison_reseau(e):
+    cause = getattr(e, "reason", e)
+    return "délai dépassé" if isinstance(cause, TimeoutError) or "timed out" in str(cause) else "serveur injoignable"
 
 
 # ── Stockage local (jetons) ─────────────────────────────────
@@ -82,36 +106,47 @@ class Session:
         self.opener = urllib.request.build_opener(cookies)
         self.opener_noredirect = urllib.request.build_opener(cookies, _NoRedirect())
 
-    def request(self, url, data=None, follow=True, timeout=25, headers=None):
+    def request(self, url, data=None, follow=True, timeout=None, headers=None):
         if isinstance(data, dict):
             data = urllib.parse.urlencode(data, doseq=True).encode()
         req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **(headers or {})})
         opener = self.opener if follow else self.opener_noredirect
         try:
-            resp = opener.open(req, timeout=timeout)
+            resp = opener.open(req, timeout=timeout or DELAI)
             return resp.status, resp.geturl(), dict(resp.headers), resp.read()
         except urllib.error.HTTPError as e:
-            # Sans suivi de redirection, un 30x arrive ici : on le renvoie normalement.
-            return e.code, url, dict(e.headers or {}), e.read() if e.fp else b""
+            # Sans suivi de redirection, un 30x arrive ici : on le renvoie normalement. geturl() donne l'adresse
+            # réellement atteinte (après redirections) : elle dit si l'on est arrivé au CAS.
+            return e.code, e.geturl() or url, dict(e.headers or {}), e.read() if e.fp else b""
 
 
-def http_get(url, timeout=25):
+def http_get(url, timeout=None):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout or DELAI) as r:
         return r.read()
 
 
-def http_post_json(url, data, timeout=25):
+def http_post_json(url, data, timeout=None, service="Le serveur"):
+    """JSON de la réponse, y compris pour un 4xx (Moodle et Microsoft y disent pourquoi ils refusent).
+    Panne (5xx, 429, délai, page qui n'est pas du JSON) : ServiceIndisponible."""
     body = urllib.parse.urlencode(data, doseq=True).encode()
     req = urllib.request.Request(url, data=body, headers={"User-Agent": UA})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
         try:
-            return json.loads(e.read().decode("utf-8"))
-        except ValueError:
-            raise SourceError(f"HTTP {e.code} sur {url}")
+            with urllib.request.urlopen(req, timeout=timeout or DELAI) as r:
+                status, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, raw = e.code, e.read() if e.fp else b""
+    except ERREURS_RESEAU as e:
+        raise ServiceIndisponible(service, raison_reseau(e))
+    if statut_en_panne(status):
+        raise ServiceIndisponible(service, f"erreur {status}")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except ValueError:
+        if status >= 400:
+            raise SourceError(f"HTTP {status} sur {url}")
+        raise ServiceIndisponible(service, "page inattendue")
 
 
 # ── multipart/form-data (sans dépendance) ───────────────────
@@ -163,20 +198,26 @@ def parse_multipart(body, content_type):
 
 
 def http_post_multipart(url, fields, files, timeout=300):
-    """Envoie un formulaire multipart et renvoie le JSON de la réponse."""
+    """Envoie un formulaire multipart à Moodle et renvoie le JSON de la réponse."""
     body, ctype = encode_multipart(fields, files)
     req = urllib.request.Request(url, data=body, headers={"User-Agent": UA, "Content-Type": ctype})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw = r.read()
-    except urllib.error.HTTPError as e:
-        raw = e.read() if e.fp else b""
-        if not raw.lstrip().startswith((b"{", b"[")):
-            raise SourceError(f"HTTP {e.code} sur {url}")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                status, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, raw = e.code, e.read() if e.fp else b""
+    except ERREURS_RESEAU as e:
+        raise ServiceIndisponible("Moodle", raison_reseau(e))
+    if statut_en_panne(status):
+        raise ServiceIndisponible("Moodle", f"erreur {status}")
+    if status >= 400 and not raw.lstrip().startswith((b"{", b"[")):
+        raise SourceError(f"HTTP {status} sur {url}")
     try:
         return json.loads(raw.decode("utf-8"))
     except ValueError:
-        raise SourceError("Réponse illisible de Moodle pendant l'envoi. Vérifie la page Moodle du devoir avant de recommencer.")
+        raise ServiceIndisponible("Moodle", "réponse illisible pendant l'envoi",
+                                  "Vérifie la page Moodle du devoir avant de recommencer.")
 
 
 # ── Parseur de formulaires HTML ─────────────────────────────
@@ -216,24 +257,56 @@ def parse_html(html_bytes):
 
 # ── Cache mémoire avec durée de vie ─────────────────────────
 class TTLCache:
+    """Tout reste en mémoire. get() laisse passer les erreurs ; dernier() rend le dernier chargement réussi, pour
+    l'afficher quand le service est en panne. clear() l'efface, expirer() le garde mais demande un rechargement."""
+
     def __init__(self):
-        self._data = {}
+        self._data = {}         # clé -> (date du chargement, valeur, à recharger)
         self._lock = threading.Lock()
+        self._generation = 0    # avance à chaque vidage : un chargement commencé avant n'est pas gardé
 
     def get(self, key, ttl, producer, force=False):
         now = time.time()
         with self._lock:
-            hit = self._data.get(key)
-        if hit and not force and now - hit[0] < ttl:
+            hit, generation = self._data.get(key), self._generation
+        if hit and not force and not hit[2] and now - hit[0] < ttl:
             return hit[1]
-        value = producer()
+        try:
+            value = producer()
+        except Exception:
+            self._perimer(lambda k: k == key)    # après un échec, l'ancien chargement ne compte plus comme à jour
+            raise
         with self._lock:
-            self._data[key] = (now, value)
+            if generation == self._generation:   # déconnexion pendant le chargement : on ne garde rien
+                self._data[key] = (now, value, False)
         return value
 
-    def clear(self, *prefixes):
-        """Vide tout le cache, ou seulement les clés qui commencent par l'un des préfixes."""
+    def dernier(self, key):
+        """(date, valeur) du dernier chargement réussi, ou None."""
         with self._lock:
+            hit = self._data.get(key)
+        return hit[:2] if hit else None
+
+    def cles(self, prefix):
+        with self._lock:
+            return [k for k in self._data if k.startswith(prefix)]
+
+    def _perimer(self, choisi):
+        with self._lock:
+            for k, (date, value, _) in list(self._data.items()):
+                if choisi(k):
+                    self._data[k] = (date, value, True)
+
+    def expirer(self, *prefixes):
+        """À recharger (après un dépôt, par exemple), sans perdre de quoi afficher si le service tombe."""
+        with self._lock:
+            self._generation += 1
+        self._perimer(lambda k: not prefixes or k.startswith(prefixes))
+
+    def clear(self, *prefixes):
+        """Efface tout le cache, ou seulement les clés qui commencent par l'un des préfixes."""
+        with self._lock:
+            self._generation += 1
             if not prefixes:
                 self._data.clear()
                 return

@@ -1,6 +1,6 @@
 /* Amphi Buddy : point d'entrée. Démarrage, rafraîchissement chaque minute, écoute des événements.
    Modules ES natifs, aucune dépendance. */
-import { assignments, logout, mailsData, refreshMe, setForceNext, setStatus, store, toast } from "./core/api.js";
+import { assignments, logout, mailsData, reessayer, refreshMe, setForceNext, setStatus, store, toast } from "./core/api.js";
 import { $, main } from "./core/dom.js";
 import { on } from "./core/events.js";
 import { marqueHTML } from "./core/etablissement.js";
@@ -88,6 +88,14 @@ $("#refresh").addEventListener("click", async () => {
   }
 });
 
+// « Réessayer » (bandeau ou message de panne) : seul le service concerné est redemandé au serveur.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-reessayer]");
+  if (!b) return;
+  b.disabled = true;
+  reessayer(b.dataset.reessayer, () => { route(); badges(); });
+});
+
 // Transition courte, seulement en réponse à une action : changement de vue ou d'onglet (jamais au rafraîchissement).
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const swap = () => { if (!calm.matches) main.animate?.([{ opacity: .35 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }); };
@@ -95,11 +103,16 @@ main.addEventListener("click", (e) => { if (e.target.closest(".seg [data-v], .se
 
 window.addEventListener("hashchange", () => { route(); main.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); swap(); });
 
+// Un bandeau de panne à l'écran doit disparaître quand la pastille redevient « connecté » : la page est redessinée,
+// sauf pendant une saisie ou une simulation de notes, qu'elle effacerait.
+const panneAffichee = () => !!main.querySelector("[data-reessayer]")
+  && !main.querySelector('#n-sim[aria-pressed="true"]') && !document.activeElement?.matches?.("input, select");
+
 // Rafraîchit l'affichage chaque minute (ligne « maintenant », comptes à rebours).
 setInterval(() => {
   if (document.hidden || verrouille()) return;
   const key = location.hash.replace(/^#\/?/, "");
-  if (key === "" || key === "planning" || key === "devoirs") route();
+  if (key === "" || key === "planning" || key === "devoirs" || panneAffichee()) route();
   badges();
 }, 60000);
 

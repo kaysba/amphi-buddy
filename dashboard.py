@@ -6,6 +6,8 @@ Lancer :  double-clic sur lancer.bat (Windows), lancer.command (macOS) ou lancer
 Tout se règle dans la page web : un assistant s'ouvre au premier lancement.
 Essai  :  python3 dashboard.py --demo           (données fictives)
           python3 dashboard.py --demo --setup   (l'assistant de premier lancement, en démo)
+          python3 dashboard.py --demo --panne notes      (un service en panne : notes, moodle, ade ou mail ;
+                                                          notes:20 = la panne commence après 20 s)
 Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (crée le raccourci du bureau et du menu),
           --version.
 Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
@@ -40,15 +42,17 @@ DEMO_SETUP = DEMO and "--setup" in sys.argv   # démo de l'assistant de premier 
 LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas importé par les tests)
 
 try:
-    from sources import appli, calendrier, chemins, common, demo, etablissements, journal, raccourci, settings  # noqa: E402
+    from sources import appli, calendrier, chemins, common, demo, etablissements, journal, pannes, raccourci, settings  # noqa: E402
     from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
-    from sources.common import (UA, Session, SourceError, TTLCache, delete_secret, load_secret,  # noqa: E402
-                                parse_multipart, save_secret)
+    from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
+                                TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
+                                statut_en_panne)
     from sources.defaults import DEFAULTS  # noqa: E402
     from sources.journal import LOG  # noqa: E402
     from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
     from sources.notes import Notes  # noqa: E402
     from sources.outlook import REFUS, Outlook, RefusOutlook, classer_refus  # noqa: E402
+    from sources.pannes import PANNES, PANNES_DEMO, lire_pannes  # noqa: E402
     from sources.settings import opt  # noqa: E402
 except Exception:  # noqa: BLE001 — sans console (exe, pythonw) une erreur ici ne se verrait nulle part
     if not LANCE_A_LA_MAIN:
@@ -230,6 +234,7 @@ def _login(payload):
         delete_secret("moodle_token.json")   # le jeton reste seulement en mémoire
     settings.marquer()            # l'étape 1 de l'assistant est faite : il ne reviendra plus
     cache.clear()
+    pannes.oublier()
     return {"ok": True}
 
 
@@ -243,7 +248,8 @@ def api_logout():
     DEMO_STATE["mail"] = not DEMO_SETUP
     for name in SESSION_FILES:
         delete_secret(name)
-    cache.clear()
+    cache.clear()           # y compris les dernières données gardées pour les pannes
+    pannes.oublier()
     return {"ok": True}
 
 
@@ -309,6 +315,7 @@ def api_settings(payload):
     prefixes = tuple(p for n in noms for p in CACHE_OF.get(n, ()))
     if prefixes:
         cache.clear(*prefixes)
+        pannes.oublier("ade", "moodle", "mail", "notes")
     return {"ok": True, "me": api_me({})}
 
 
@@ -328,11 +335,14 @@ def api_settings_ade(payload):
             count = len(demo.events(lundi, lundi + dt.timedelta(days=6)))
         else:
             count = ade.tester(url)
+    except ServiceIndisponible:
+        raise                    # panne d'ADE : le lien n'est pas en cause
     except SourceError as e:
         e.status = 422
         raise
     settings.enregistrer({"ADE_ICAL_URL": url})
     cache.clear("ade:")
+    pannes.oublier("ade")
     return {"ok": True, "count": count, "ade": settings.masquer_lien(url)}
 
 
@@ -483,30 +493,27 @@ def api_planning(q, force):
         raise SourceError("Période trop longue (2 mois maximum).")
     if DEMO_SETUP and not opt("ADE_ICAL_URL"):
         raise SourceError(ADE_NOT_SET)
-    if DEMO:
-        return {"events": demo.events(start, end)}
-    key = f"ade:{start}:{end}"
-    return {"events": cache.get(key, opt("CACHE_PLANNING"), lambda: ade.events(start, end), force)}
+    source = demo if DEMO else ade
+    return pannes.charger(cache, "ade", f"ade:{start}:{end}", opt("CACHE_PLANNING"),
+                          lambda: source.events(start, end), force, "events",
+                          lambda: pannes.periode_gardee(cache, start, end))
 
 
 def api_resources(_q, force):
-    if DEMO:
-        return {"courses": demo.resources()}
-    return {"courses": cache.get("res", opt("CACHE_MOODLE"), moodle.resources, force)}
+    return pannes.charger(cache, "moodle", "res", opt("CACHE_MOODLE"),
+                          demo.resources if DEMO else moodle.resources, force, "courses")
 
 
 def api_assignments(_q, force):
-    if DEMO:
-        return {"assignments": demo.assignments()}
-    return {"assignments": cache.get("assign", opt("CACHE_MOODLE"), moodle.assignments, force)}
+    return pannes.charger(cache, "moodle", "assign", opt("CACHE_MOODLE"),
+                          demo.assignments if DEMO else moodle.assignments, force, "assignments")
 
 
 def api_mails(_q, force):
-    if DEMO:
-        if not DEMO_STATE["mail"]:
-            raise SourceError("NOT_CONNECTED")
-        return demo.mails()
-    return cache.get("mail", opt("CACHE_MAILS"), outlook.messages, force)
+    if DEMO and not DEMO_STATE["mail"]:
+        raise SourceError("NOT_CONNECTED")
+    return pannes.charger(cache, "mail", "mail", opt("CACHE_MAILS"),
+                          demo.mails if DEMO else outlook.messages, force)
 
 
 def api_notes(q, force):
@@ -514,10 +521,8 @@ def api_notes(q, force):
     if sid and not sid.isdigit():
         raise SourceError("Semestre invalide.")
     sid = int(sid) if sid else None
-    if DEMO:
-        return demo.notes(sid)
-    ttl = opt("CACHE_NOTES")
-    return cache.get(f"notes:{sid}", ttl, lambda: notes.donnees(sid), force)
+    return pannes.charger(cache, "notes", f"notes:{sid}", opt("CACHE_NOTES"),
+                          lambda: demo.notes(sid) if DEMO else notes.donnees(sid), force)
 
 
 def api_notes_login(payload):
@@ -526,7 +531,8 @@ def api_notes_login(payload):
     if not pw:
         raise SourceError("Entre ton mot de passe.")
     notes.login(SESSION["login"], pw)
-    cache.clear()
+    cache.expirer("notes:")
+    pannes.oublier("notes")
     return {"ok": True}
 
 
@@ -562,6 +568,7 @@ def retour_outlook(adresse):
         LOG.warning("[outlook] connexion impossible : %s", e)
         return "echec"
     cache.clear("mail")
+    pannes.oublier("mail")
     return "ok"
 
 
@@ -574,6 +581,7 @@ def api_mail_finish(payload):
     else:
         outlook.finish_auth(url)
     cache.clear("mail")
+    pannes.oublier("mail")
     return {"ok": True}
 
 
@@ -583,6 +591,7 @@ def api_mail_disconnect(_payload):
     else:
         outlook.disconnect()
     cache.clear("mail")
+    pannes.oublier("mail")
     return {"ok": True}
 
 
@@ -665,6 +674,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "Emploi du temps pas encore configuré.", "code": "ade_not_set"}, 409)
         if msg == "NOT_CONNECTED":
             return self._json({"error": "Outlook n'est pas connecté.", "code": "mail_not_connected"}, 401)
+        if isinstance(e, ServiceIndisponible):
+            LOG.warning("%s", msg)
+            return self._json({"error": msg, "code": "service_indisponible"}, e.status)
         if not isinstance(e, SourceError):
             LOG.error("Erreur inattendue dans %s", urllib.parse.urlsplit(self.path).path, exc_info=e)
             msg = f"Erreur inattendue. Actualise la page ; si ça continue, quitte puis relance Amphi Buddy. (détail : {e})"
@@ -696,6 +708,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ROUTES[url.path](q, force))
             if depot_get:
                 aid = int(depot_get.group(1))
+                if DEMO:
+                    pannes.simuler("moodle")
                 return self._json(demo.depot_state(aid) if DEMO else moodle.depot_state(aid))
             if url.path == "/api/file":
                 return self._file(q.get("u", [""])[0])
@@ -790,10 +804,13 @@ class Handler(BaseHTTPRequestHandler):
         return b"".join(chunks)
 
     def _depot_post(self, aid, action):
+        envoi = False       # vrai dès qu'une écriture sur Moodle a commencé
         try:
             if not logged_in():
                 return self._json({"error": "Connecte-toi d'abord.", "code": "login_required"}, 401)
             upload_max = opt("UPLOAD_MAX")
+            if DEMO:
+                pannes.simuler("moodle")
             if action == "draft":
                 state = demo.depot_state(aid) if DEMO else moodle.depot_state(aid)
                 depot = state["depot"]
@@ -809,6 +826,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise SourceError("Confirmation manquante : coche « J'ai vérifié les fichiers que je rends ».")
                     if depot["declaration"] and fields.get("declaration") != "1":
                         raise SourceError("Tu dois accepter la déclaration du devoir pour le rendre.")
+                envoi = True
                 if DEMO:
                     result = demo.save_draft(aid, fichiers, garder, upload_max, state)
                 else:
@@ -819,12 +837,21 @@ class Handler(BaseHTTPRequestHandler):
                     if payload.get("verifie") is not True:
                         raise SourceError("Confirmation manquante : coche « J'ai vérifié les fichiers que je rends ».")
                     decl = payload.get("declaration") is True
+                    envoi = True
                     result = demo.submit(aid, decl) if DEMO else moodle.submit(aid, decl)
                 else:
                     nom = str(payload.get("nom") or "")
+                    envoi = True
                     result = demo.delete_file(aid, nom) if DEMO else moodle.delete_file(aid, nom)
-            cache.clear()
+            cache.expirer("assign", "res")
             return self._json(result)
+        except ServiceIndisponible as e:
+            if envoi:       # on ne sait pas ce que Moodle a reçu
+                conseil = "Vérifie la page Moodle du devoir avant de recommencer."
+                if conseil not in str(e):
+                    e.args = (f"{e} {conseil}",)
+                cache.expirer("assign", "res")
+            return self._error(e)
         except Exception as e:  # noqa: BLE001
             return self._error(e)
 
@@ -878,7 +905,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = moodle.file_url(fileurl)
         req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        try:
+            reponse = urllib.request.urlopen(req, timeout=60)
+        except urllib.error.HTTPError as e:
+            if statut_en_panne(e.code):
+                raise ServiceIndisponible("Moodle", f"erreur {e.code}")
+            raise
+        except ERREURS_RESEAU as e:
+            raise ServiceIndisponible("Moodle", raison_reseau(e))
+        with reponse as r:
             self.send_response(200)
             for h in ("Content-Type", "Content-Length", "Content-Disposition"):
                 if r.headers.get(h):
@@ -955,6 +990,13 @@ def main():
     if settings.config_actuelle() is not None:
         LOG.warning("[config] config.py lu : ses options servent quand la page ne les règle pas.")
     port = _port_argument() or opt("PORT")
+    try:
+        demandees = lire_pannes(sys.argv)
+    except ValueError:
+        _fatal("--panne : un service parmi notes, moodle, ade, mail ; par exemple --panne notes ou --panne notes:20.")
+    if demandees and not DEMO:
+        _fatal("--panne ne sert qu'avec --demo.")
+    PANNES_DEMO.update(demandees)
     # Une seule instance : on essaie d'abord de prendre le port (réponse immédiate, sans ping qui, sous Windows, met ~2 s à
     # constater qu'un port est libre). S'il est pris, /api/ping dit si c'est une autre instance d'Amphi Buddy ou un autre
     # programme. Tout cela passe avant init_session(), qui efface des fichiers de session : un deuxième lancement ne doit

@@ -6,6 +6,7 @@ import { creneauAttrs } from "../core/creneaux.js";
 import { icon } from "../core/icons.js";
 import { subjStyle, subjectOf } from "../core/subjects.js";
 import { slots, strip } from "../components/strip.js";
+import { bandeau } from "../components/panne.js";
 
 const plan = { mode: "week", anchor: startOfDay(new Date()) };
 
@@ -42,6 +43,7 @@ export async function viewPlanning() {
   const box = $("#plan");
   try { evs = await planning(start, end); } catch (e) { if (box.isConnected) box.outerHTML = errorBox(e, "Emploi du temps"); return; }
   if (!box.isConnected) return;   // page quittée ou semaine changée pendant le chargement
+  box.insertAdjacentHTML("beforebegin", bandeau("ade", evs.panne));
   if (mode === "day") {
     box.className = "day";
     box.innerHTML = evs.length ? `<div class="day-top"><h2>${evs.length} créneau${evs.length > 1 ? "x" : ""}</h2><span>de ${hm(evs[0].s)} à ${hm(evs[evs.length - 1].e)}</span></div>

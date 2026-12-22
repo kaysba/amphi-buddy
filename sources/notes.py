@@ -5,12 +5,17 @@ pour reconnecter la passerelle quand sa session expire."""
 import json
 import urllib.parse
 
-from .common import Session, SourceError
-from .sso import cas_login
+from .common import (ERREURS_RESEAU, Session, ServiceIndisponible, SourceError, parse_html, raison_reseau,
+                     statut_en_panne)
+from .sso import CAS, Refus, cas_login
 from .settings import opt, refus_connexion
 
 LOGIN_REQUIRED = "NOTES_LOGIN_REQUIRED"
 NOT_PUBLISHED = "Le relevé de notes de ce semestre n'est pas publié."
+SERVICE = "La passerelle de notes"
+# La passerelle répond 200 même quand ScoDoc ne lui répond pas, avec l'un de ces textes ou un relevé vide (voir sa
+# source publique, SebL68/Scodoc_Notes). Ces textes disent aussi de vrais refus : voir _get().
+SANS_SCODOC = ("Problème de compte", "Relevé non disponible")
 
 
 class Notes:
@@ -19,6 +24,7 @@ class Notes:
         self._password = ""
         self._login = ""
         self._semestres = None      # [{id, nom, actuel}], en mémoire seulement
+        self._reussies = set()      # requêtes auxquelles ScoDoc a déjà répondu pendant cette session
         self._message = ""          # message « relevé non publié » de la passerelle
 
     @property
@@ -49,14 +55,15 @@ class Notes:
         try:
             url, _ = cas_login(self.session, start, login, self._password,
                                lambda u: (urllib.parse.urlsplit(u).hostname or "") == host,
-                               refused=refus_connexion())
-        except OSError as e:
-            raise SourceError(f"Passerelle de notes injoignable : {e}")
+                               refused=refus_connexion(), service=SERVICE)
+        except Refus:
+            self._password = ""        # refusé : on ne le renvoie pas à chaque actualisation
+            raise
         if (urllib.parse.urlsplit(url).hostname or "") != host:
-            raise SourceError("Connexion à la passerelle de notes impossible (page inattendue).")
+            raise ServiceIndisponible(CAS, "page inattendue")       # arrêtés au CAS sans avoir rien envoyé
         # Comme le fait la page officielle : on vérifie que la passerelle nous reconnaît.
         auth = self._fetch(self._query("donnéesAuthentification"))
-        if auth is None or "redirect" in auth:
+        if auth is None:
             raise SourceError("La passerelle de notes n'a pas ouvert de session.")
         if "erreur" in auth:
             raise SourceError(str(auth["erreur"]))
@@ -64,6 +71,7 @@ class Notes:
     def forget(self):
         self._password = ""
         self._semestres = None
+        self._reussies = set()
         self._message = ""
         self.session.jar.clear()
 
@@ -72,29 +80,76 @@ class Notes:
     def _query(q, **params):
         return urllib.parse.urlencode({"q": q, **params}, quote_via=urllib.parse.quote)
 
-    def _fetch(self, query):
-        """Une requête, sans reconnexion. Renvoie le JSON, ou None si la réponse n'en est pas."""
+    def _vers_connexion(self, adresse):
+        """Page de connexion : le CAS, ou la page d'authentification de la passerelle."""
+        parts = urllib.parse.urlsplit(adresse)
+        au_cas = (parts.hostname or "") != self._host() and "service" in urllib.parse.parse_qs(parts.query)
+        return au_cas or parts.path.endswith("/doAuth.php")
+
+    def _appeler(self, chemin):
+        """(statut, adresse, corps) d'une requête à la passerelle. Panne : ServiceIndisponible.
+
+        Une redirection vers la page de connexion n'est pas suivie : le CAS pourrait rouvrir la session en chemin et
+        rendre une page d'accueil à la place des données."""
+        cible = f"{self.base}/{chemin}"
         try:
-            status, url, headers, body = self.session.request(f"{self.base}/services/data.php?{query}")
-        except OSError as e:
-            raise SourceError(f"Passerelle de notes injoignable : {e}")
+            status, url, headers, body = self.session.request(cible, follow=False)
+            if 300 <= status < 400:
+                suite = urllib.parse.urljoin(cible, next((v for k, v in headers.items() if k.lower() == "location"), ""))
+                if self._vers_connexion(suite):
+                    return status, suite, b""
+                status, url, _, body = self.session.request(suite)
+        except ERREURS_RESEAU as e:
+            raise ServiceIndisponible(SERVICE, raison_reseau(e))
+        if statut_en_panne(status):
+            raise ServiceIndisponible(SERVICE, f"erreur {status}")
+        return status, url, body
+
+    def _session_finie(self, url, body):
+        """La passerelle dit « redirect » en JSON, renvoie vers la page de connexion, ou l'affiche."""
         try:
             data = json.loads(body.decode("utf-8"))
         except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return "redirect" in data
+        return self._vers_connexion(url) or any(
+            i["type"] == "password" for f in parse_html(body).forms for i in f["inputs"])
+
+    def _fetch(self, query):
+        """Une requête, sans reconnexion. Renvoie le JSON, ou None si la session a expiré."""
+        status, url, body = self._appeler(f"services/data.php?{query}")
+        if self._session_finie(url, body):
             return None
-        return data if isinstance(data, dict) else None
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return data
+        if status in (401, 403):
+            raise SourceError(f"La passerelle de notes refuse l'accès (erreur {status}).")
+        raise ServiceIndisponible(SERVICE, "page inattendue")
 
     def _get(self, query, _retry=True):
         if not (self._password or self._has_cookie()):
             raise SourceError(LOGIN_REQUIRED)         # rien à tenter : on demandera le mot de passe
         data = self._fetch(query)
-        if data is None or "redirect" in data:        # session expirée
+        if data is None:                              # session expirée (jamais une panne : elle lève avant)
             if not _retry:
                 raise SourceError("La session de la passerelle de notes a expiré et la reconnexion a échoué.")
             self.login()                              # LOGIN_REQUIRED s'il n'y a plus de mot de passe
             return self._get(query, _retry=False)
         if "erreur" in data:
-            raise SourceError(str(data["erreur"]))
+            message = str(data["erreur"])
+            if query in self._reussies and message.startswith(SANS_SCODOC):   # il y répondait : c'est une panne
+                raise ServiceIndisponible(SERVICE, "ScoDoc ne répond pas")
+            raise SourceError(message)
+        rel = _releve(data)
+        etudiant = rel.get("etudiant")
+        if "publie" not in rel and isinstance(etudiant, dict) and etudiant.get("dept_acronym", "") is None:
+            raise ServiceIndisponible(SERVICE, "ScoDoc ne répond pas")        # relevé vide : ne remplace rien
+        self._reussies.add(query)
         return data
 
     # ── Données ─────────────────────────────────────────────
@@ -114,17 +169,19 @@ class Notes:
             raise SourceError(LOGIN_REQUIRED)
         query = urllib.parse.urlencode({"sem_id": semestre_id, "type": opt("NOTES_PDF_TYPE")})
         for attempt in (0, 1):
-            try:
-                _, _, _, body = self.session.request(f"{self.base}/services/bulletin_PDF.php?{query}")
-            except OSError as e:
-                raise SourceError(f"Passerelle de notes injoignable : {e}")
+            status, url, body = self._appeler(f"services/bulletin_PDF.php?{query}")
             if body.startswith(b"%PDF"):
                 return body
             head = body[:300].decode("utf-8", "replace").lstrip()
-            if attempt == 0 and (head.startswith("{") or head.lower().startswith(("<!doctype", "<html"))):
-                self.login()   # session expirée (JSON « redirect » ou page du CAS) : une reconnexion, puis on réessaie
+            page = head.startswith(("{", "<"))
+            # Page HTML douteuse : data.php dit si la session est vraiment finie.
+            if attempt == 0 and (self._session_finie(url, body)
+                                 or (page and self._fetch(self._query("donnéesAuthentification")) is None)):
+                self.login()
                 continue
-            raise SourceError(("La passerelle a refusé le PDF : " + head[:200]) if head else "La passerelle n'a pas renvoyé de PDF.")
+            if head and (not page or status in (401, 403)):
+                raise SourceError("La passerelle a refusé le PDF : " + head[:200])
+            raise ServiceIndisponible(SERVICE, "page inattendue" if head else "PDF vide")
 
     def _remember(self, raw):
         self._semestres = normaliser_semestres(raw.get("semestres") or [])
