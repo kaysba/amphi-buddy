@@ -11,7 +11,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from .common import (DELAI, ERREURS_RESEAU, UA, DocumentManquant, Session, ServiceIndisponible, SourceError, delete_secret,
+from .common import (CERTIFICAT, DELAI, ERREURS_RESEAU, UA, DocumentManquant, Session, ServiceIndisponible, SourceError,
+                     certificat_refuse, delete_secret,
                      http_get, http_post_json, http_post_multipart, load_secret, raison_reseau, save_secret, statut_en_panne)
 from .journal import LOG
 from .sso import cas_login
@@ -385,7 +386,7 @@ class Moodle:
             return http_get(self.file_url(fileurl), timeout=120)
         except ERREURS_RESEAU as e:
             raise SourceError(f"Impossible de relire un fichier déjà déposé : ton dépôt n'a pas été modifié. Réessaie, "
-                              f"ou choisis « Remplacer mon dépôt actuel ». (détail : {e})")
+                              f"ou choisis « Remplacer mon dépôt actuel ». (détail : {CERTIFICAT if certificat_refuse(e) else e})")
 
     def save_draft(self, assign_id, fichiers, garder_existants=True, upload_max=None, state=None):
         """fichiers : [(nom, octets)]. Remplace le brouillon Moodle : si garder_existants, les fichiers

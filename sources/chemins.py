@@ -15,6 +15,7 @@ Ce module ne crée rien à l'import : le dossier est créé au démarrage (prepa
 import atexit
 import os
 import shutil
+import ssl
 import sys
 import tempfile
 
@@ -39,6 +40,23 @@ def racine():
 def ressource(*parties):
     """Chemin d'un fichier embarqué, ex. ressource("web", "index.html"). Seul endroit qui connaît le mode exe."""
     return os.path.join(racine(), *parties)
+
+
+def certificats_embarques(plateforme=None):
+    """Au démarrage, avant toute connexion : donne à l'exe une liste d'autorités s'il n'en trouve pas.
+
+    Sous macOS, Python ne lit pas le trousseau du système et cherche un fichier là où il a été compilé, absent d'un Mac
+    ordinaire : toute connexion sécurisée serait refusée. L'exe embarque celui de certifi (amphi-buddy.spec). Windows a son
+    propre magasin. SSL_CERT_FILE est lu par ssl.create_default_context(), donc par urllib comme par imaplib."""
+    plateforme = plateforme or sys.platform
+    if not gelee() or plateforme.startswith("win"):
+        return
+    connus = ssl.get_default_verify_paths()
+    if connus.cafile or (connus.capath and plateforme != "darwin"):     # sous macOS ce dossier existe parfois, mais vide
+        return
+    pem = ressource("certifi", "cacert.pem")
+    if os.path.isfile(pem):
+        os.environ["SSL_CERT_FILE"] = pem
 
 
 def dossier_donnees(plateforme=None, env=None, home=None):

@@ -24,10 +24,7 @@ icone = os.path.join(RACINE, ICONES[sys.platform]) if sys.platform in ICONES els
 
 # Fichiers embarqués : tout passe par sources/chemins.py (ressource()), qui les retrouve dans sys._MEIPASS.
 datas = [("web", "web"), ("sources/profils", "sources/profils"), ("assets", "assets")]
-try:
-    datas += collect_data_files("certifi")     # cacert.pem : HTTPS sous macOS (voir chemins.py)
-except Exception:  # noqa: BLE001
-    pass
+datas += collect_data_files("certifi")         # cacert.pem : HTTPS et mails sous macOS (chemins.certificats_embarques)
 
 a = Analysis(  # noqa: F821
     ["dashboard.py"], pathex=[RACINE], datas=datas, hiddenimports=[],

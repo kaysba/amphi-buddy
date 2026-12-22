@@ -213,6 +213,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | Rien ne se passe au double-clic (Windows) | Installe Python depuis python.org en cochant « Add python.exe to PATH », puis relance `lancer.bat`. |
 | « lancer.command ne peut pas être ouvert » (macOS) | Clic droit sur le fichier → **Ouvrir** → **Ouvrir**. |
 | « … est indisponible (erreur 503, délai dépassé…) » | Le service de l'université (ou de Microsoft) ne répond pas. Attends puis clique sur **Réessayer** : inutile de te reconnecter. |
+| « certificat de sécurité refusé » | Amphi Buddy n'a pas pu vérifier que c'est le vrai serveur, et ne lui a rien envoyé. Vérifie l'heure de l'ordinateur, puis essaie sur un autre réseau (Wi-Fi public, antivirus). Sur macOS avec les sources, lance une fois `Install Certificates.command` (dossier Python dans Applications). |
 | « Connexion UniCA refusée » | Vérifie identifiant et mot de passe. Avec la double authentification, utilise `MOODLE_TOKEN` (voir plus bas). |
 | « Ce lien sert à consulter ADE, pas à l'exporter » | Tu as collé l'adresse de la page ADE. Utilise **Exporter l'agenda** → **Générer URL**. |
 | « Ce lien ne renvoie pas d'emploi du temps » | Régénère le lien d'export dans ADE et colle-le dans **Réglages → Emploi du temps → Changer**. |
