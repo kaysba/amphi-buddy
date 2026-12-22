@@ -8,8 +8,9 @@ Essai  :  python3 dashboard.py --demo           (données fictives)
           python3 dashboard.py --demo --setup   (l'assistant de premier lancement, en démo)
           python3 dashboard.py --demo --panne notes      (un service en panne : notes, moodle, ade ou mail ;
                                                           notes:20 = la panne commence après 20 s)
+          python3 dashboard.py --demo --interdit remise  (ce que Moodle refuse : envoi, brouillon ou remise)
 Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (crée le raccourci du bureau et du menu),
-          --version.
+          --check-moodle (affiche ce que Moodle autorise pour le dépôt, sans rien envoyer), --version.
 Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
 données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
@@ -39,10 +40,12 @@ from sources import __version__, alerte  # noqa: E402  (alerte : aucune dépenda
 
 DEMO = "--demo" in sys.argv
 DEMO_SETUP = DEMO and "--setup" in sys.argv   # démo de l'assistant de premier lancement
+CHECK_MOODLE = "--check-moodle" in sys.argv    # affiche ce que Moodle autorise, puis s'arrête
 LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas importé par les tests)
 
 try:
-    from sources import appli, calendrier, chemins, common, demo, etablissements, journal, pannes, raccourci, settings  # noqa: E402
+    from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal, pannes,  # noqa: E402
+                         raccourci, settings)
     from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
     from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
                                 TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
@@ -64,6 +67,8 @@ except Exception:  # noqa: BLE001 — sans console (exe, pythonw) une erreur ici
 
 def _fatal(message, details=""):
     """Erreur de démarrage : visible même sans console (page dans le navigateur), puis arrêt."""
+    if CHECK_MOODLE and sys.stdout is not None:     # le journal est muet : le message seul, sans les détails (dossiers)
+        print(f"\n{message}\n")
     alerte.afficher(message, details, journal=os.path.join(chemins.dossier_donnees(), journal.FICHIER) if not DEMO else "",
                     ouvrir="--no-browser" not in sys.argv)
     sys.exit(1)
@@ -71,6 +76,10 @@ def _fatal(message, details=""):
 
 def _demarrer_systeme():
     """Dossier de données (avec l'ancien .cache/ rapatrié), journal et gestion des erreurs. La démo n'écrit rien."""
+    if CHECK_MOODLE:            # n'écrit rien, et n'affiche que le diagnostic : le journal cite des dossiers (donc ton nom)
+        LOG.addHandler(logging.NullHandler())
+        LOG.propagate = False
+        return
     journal.installer_crochets()
     if DEMO:
         journal.configurer(None, niveau=logging.DEBUG if "--verbose" in sys.argv else logging.INFO)
@@ -979,6 +988,16 @@ def main():
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
     mimetypes.add_type("font/woff2", ".woff2")
+    try:
+        demo.INTERDITS.update(demo.lire_interdits(sys.argv))
+    except ValueError:
+        _fatal("--interdit : envoi, brouillon ou remise ; par exemple --demo --interdit remise.")
+    if demo.INTERDITS and not DEMO:
+        _fatal("--interdit ne sert qu'avec --demo.")
+    if CHECK_MOODLE:
+        if sys.stdout is None:
+            _fatal("--check-moodle s'affiche dans un terminal : lance-le avec les sources (python3 dashboard.py --check-moodle).")
+        sys.exit(diagnostic.lancer(demo.capacites() if DEMO else None))
     if "--raccourci" in sys.argv:
         try:
             crees = raccourci.creer()

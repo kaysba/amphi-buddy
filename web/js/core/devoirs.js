@@ -11,12 +11,21 @@ export function pourAccueil(devoirs, maintenant, n = 3) {
   return { visibles, retardsCaches: retards.filter((a) => !visibles.includes(a)).length };
 }
 
+// Ce que Moodle annonce pour l'appli (depot.capacites, voir Moodle.capacites) : seul un « interdit » change la page.
+// Inconnu ou absent, on propose et Moodle tranche.
+const interdit = (d, operation) => d?.capacites?.[operation] === "interdit";
+export const depotInterdit = (d) => interdit(d, "envoi") || interdit(d, "brouillon");
+export const remiseInterdite = (d) => Boolean(d?.remise_requise) && interdit(d, "remise");   // sans étape de remise, le brouillon suffit
+export const DEPOT_INTERDIT = "Moodle n'autorise pas le dépôt depuis Amphi Buddy.";
+
 // "rendu" : voir le dépôt · "panneau" : déposer ici · "ferme" : dépôt fermé, on ne propose que la page Moodle ·
-// "moodle" : déposer sur Moodle. depotDesactive : le Moodle de l'établissement a refusé le dépôt depuis l'appli.
+// "interdit" : Moodle annonce qu'il refuse le dépôt depuis l'appli, on le dit et on propose sa page ·
+// "moodle" : déposer sur Moodle. depotDesactive : le Moodle de l'établissement a refusé un dépôt depuis l'appli.
 export function actionDevoir(a, depotDesactive) {
   if (a.status === "rendu") return "rendu";
   const d = a.depot;
-  if (!d || !d.fichiers) return "moodle";
-  if (!d.ouvert) return "ferme";
+  if (d?.fichiers && !d.ouvert) return "ferme";
+  if (depotInterdit(d)) return "interdit";
+  if (!d?.fichiers) return "moodle";
   return depotDesactive ? "moodle" : "panneau";
 }

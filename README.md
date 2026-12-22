@@ -173,7 +173,9 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - Un devoir « avec brouillon » : **Enregistrer le brouillon** autant de fois que tu veux, puis **Rendre définitivement**. Cette dernière étape passe toujours par un écran rouge de vérification (aperçu des fichiers, contenu des ZIP, deux cases à cocher, bouton actif après 3 secondes). Rien n'est rendu sans ça.
 - Après chaque opération, le dashboard relit l'état dans Moodle et t'alerte si les fichiers ne correspondent pas à ce que tu as envoyé.
 - Les fichiers restent **en mémoire** le temps de l'envoi : rien n'est écrit sur le disque. Un envoi est limité à 100 Mo (`UPLOAD_MAX`, voir « Pour aller plus loin »).
-- Si le Moodle de l'IUT refuse le dépôt depuis un programme externe, le dashboard le dit et ne propose plus que le lien vers la page Moodle.
+- Ce que ton Moodle autorise est lu d'avance. S'il interdit l'envoi de fichiers ou l'enregistrement d'un brouillon, **Déposer** est remplacé par une explication et un lien **Rendre sur Moodle**. S'il n'interdit que la remise définitive, tu enregistres ton brouillon ici et tu le rends sur Moodle.
+- S'il ne dit rien, **Déposer** reste proposé ; après un premier refus, le dashboard le dit et ne propose plus que le lien vers la page Moodle.
+- Pour savoir ce que ton Moodle autorise : `python3 dashboard.py --check-moodle` (voir [Options de lancement](#options-de-lancement)).
 - Le mode `--demo` simule tout en mémoire.
 
 ## Ce que fait chaque page
@@ -226,9 +228,11 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | `--demo` | Données fictives, sans compte. Rien n'est écrit sur le disque. |
 | `--demo --setup` | L'assistant de premier lancement, en démo (le lien ADE fictif est accepté). |
 | `--demo --panne notes` | Simule un service en panne : `notes`, `moodle`, `ade` ou `mail`. `notes:20` : la panne commence après 20 s (le temps de charger les données) ; `notes:20-60` : le service revient à 60 s. |
+| `--demo --interdit remise` | Simule un Moodle qui refuse une étape du dépôt : `envoi`, `brouillon` ou `remise`. |
 | `--no-browser` | N'ouvre pas le navigateur. |
 | `--port 8800` | Port pour ce lancement seulement. |
 | `--verbose` | Journal détaillé : chaque requête (sans clés ni jetons) dans la console et dans `amphi-buddy.log`. |
+| `--check-moodle` | Affiche ce que ton Moodle autorise pour le dépôt, puis quitte. Utilise la session enregistrée ; sans elle, demande ton identifiant et ton mot de passe, qui ne s'affichent pas. Lecture seule : aucun fichier n'est déposé, et rien n'est écrit sur l'ordinateur. Le résultat ne contient rien de personnel, tu peux le copier. À lancer depuis un terminal, avec les sources. |
 | `--raccourci` | Crée le raccourci du bureau et du menu des applications (comme le bouton de Réglages), puis quitte. |
 | `--version` | Affiche le numéro de version. |
 

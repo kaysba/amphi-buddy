@@ -59,7 +59,7 @@ class FakeMoodle(BaseHTTPRequestHandler):
             return self._send({"exception": "webservice_access_exception", "errorcode": "accessexception",
                                "message": "Access control exception"})
         if fn == "core_webservice_get_site_info":
-            return self._send({"userid": 1, "usermaxuploadfilesize": 5 * 1048576})
+            return self._send({"userid": 1, "usermaxuploadfilesize": 5 * 1048576, **S.get("site", {})})
         if fn == "core_enrol_get_users_courses":
             return self._send([{"id": 7, "fullname": "R3.01", "shortname": "R301"}])
         if fn == "mod_assign_get_assignments":
