@@ -4,7 +4,7 @@ Les valeurs vivent dans `web/css/tokens.css`. Maquette de référence : `docs/ma
 
 ## La direction
 
-Un accueil qu'on lit tranquillement : un grand en-tête sur un halo d'aurora, une seule colonne de lecture centrée, beaucoup d'air, et les Notes dans un rail collé au bord droit. La couleur vient de l'aurora et de la palette des UE et des matières, tirée d'elle : la moyenne, les barres d'UE et les cours du planning. Le reste est encre sur fond uni.
+Un accueil qu'on lit tranquillement : un en-tête sur un halo d'aurora (ramassé, pour que les rendus se voient sans défiler), une seule colonne de lecture centrée, beaucoup d'air, et les Notes dans un rail collé au bord droit. La couleur vient de l'aurora et de la palette des UE et des matières, tirée d'elle : la moyenne, les barres d'UE et les cours du planning. Le reste est encre sur fond uni.
 
 ## Palette
 
@@ -113,10 +113,10 @@ Chiffres tabulaires seulement sur les entiers (jour des rendus, compteurs du men
 ```
 
 - À partir de 1200 px : le rail touche le bord droit, sur toute la hauteur. La largeur de lecture s'applique dans la colonne de contenu.
-- Sous 1200 px : les Notes passent en haut du contenu, sous « Bonjour », les UE sur deux colonnes.
+- Sous 1200 px : les Notes passent sous la colonne de lecture (journée et rendus d'abord), les UE sur deux colonnes.
 - Sous 760 px : menu en barre du bas ; la frise devient une liste.
-- Assistant (colonne de 560 px, sur l'aurora) : 4 étapes, Établissement, Compte, Emploi du temps, Mails. La marque est « Amphi Buddy », avec dessous le nom de la composante du profil d'établissement (« IUT Nice Côte d'Azur »). Les libellés (« Compte UniCA », « Identifiant UniCA ») viennent aussi du profil, jamais du code. Sous 760 px, seule l'étape courante garde son libellé.
-- Choix de l'établissement : deux listes natives, Université puis Composante (la seconde suit la première), au style des champs du formulaire. Dessous, une ligne discrète liste les services de la composante choisie (« Moodle · Emploi du temps · Notes · Mails »). Pied du panneau : « Continuer ».
+- Assistant (colonne de 560 px, sur l'aurora) : 2 étapes, Compte et Emploi du temps, précédées d'Établissement quand il y en a plusieurs. Outlook se connecte depuis la page Mails. La marque est « Amphi Buddy », avec dessous le nom de la composante du profil d'établissement (« IUT Nice Côte d'Azur »). Les libellés (« Compte UniCA », « Identifiant UniCA ») viennent aussi du profil, jamais du code. Sous 760 px, seule l'étape courante garde son libellé.
+- Choix de l'établissement (quand il y en a plusieurs) : deux listes natives, Université puis Composante (la seconde suit la première), au style des champs du formulaire. Dessous, une ligne discrète liste les services de la composante choisie (« Moodle · Emploi du temps · Notes · Mails »). Pied du panneau : « Continuer ».
 - Page Notes : toute la largeur du contenu ; les UE (ou les matières) se rangent en colonnes d'au moins 520 px (une à 1280 px, deux à 1440 et 1920, quatre à 2560), le résumé et le simulateur restent au-dessus sur toute la largeur.
 
 ## Icônes

@@ -404,7 +404,7 @@ class FauxADETest(DossierCache):
         for url in (self.lien("mauvais"), f"{self.base}/rien"):
             with self.assertRaises(SourceError) as cm:
                 self.ade.tester(url)
-            self.assertEqual(str(cm.exception), "Ce lien ne renvoie pas d'emploi du temps.")
+            self.assertEqual(str(cm.exception), ade_mod.MSG_PAS_EDT)
 
     def test_route_enregistre_et_masque(self):
         d = load_dashboard()

@@ -12,7 +12,8 @@ export function accountFields(me) {
   const lib = profil().libelles;
   return `<label>${esc(lib.identifiant)}<input name="login" value="${esc(me.login || "")}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${esc(lib.exempleIdentifiant)}" required></label>
     <label>Mot de passe<input name="password" type="password" autocomplete="current-password"></label>
-    <label class="remember"><input name="remember" type="checkbox"> Se souvenir de moi</label>`;
+    <label class="remember"><input name="remember" type="checkbox" checked> Se souvenir de moi</label>
+    <p class="remember-hint">Décoche sur un ordinateur partagé.</p>`;
 }
 
 // Connexion Moodle + Notes. onOk est appelé une fois connecté (après relecture de /api/me).

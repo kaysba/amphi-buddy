@@ -1,6 +1,6 @@
 /* ── Accueil ──────────────────────────────────────────────
    Une colonne de lecture centrée dans le contenu ; le rail Notes collé au bord droit de la fenêtre.
-   Ordre du document = ordre à l'écran sous 1200 px : en-tête, Notes, puis le reste. */
+   Ordre du document = ordre à l'écran sous 1200 px : en-tête, la journée et les rendus, puis les Notes. */
 .main:has(> .home-grid) { padding: 0; }
 .home-grid {
   display: grid; min-height: 100vh;
@@ -9,12 +9,13 @@
 }
 .home-grid > .head, .home-body { width: 100%; max-width: calc(var(--read) + 2 * var(--s12)); margin: 0 auto; padding-inline: var(--s12); }
 
-.home-grid > .head { grid-area: head; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s4); padding-block: 96px var(--s20); text-align: center; }
+.home-grid > .head { grid-area: head; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s2); padding-block: var(--s8) var(--s6); text-align: center; }
 .home-grid > .head h1 { font-size: var(--fs-display); line-height: 1.05; letter-spacing: -0.04em; }
-.home-grid > .head p { max-width: 36ch; margin: var(--s4) auto 0; color: var(--ink); font-size: var(--fs-lg); line-height: 1.5; text-wrap: balance; }
+.home-grid > .head p { max-width: 36ch; margin: var(--s1) auto 0; color: var(--ink); font-size: var(--fs-lg); line-height: 1.5; text-wrap: balance; }
 
 .home-body { grid-area: body; padding-bottom: var(--s20); }
-.home-body > section { margin-bottom: var(--s20); }
+.home-body > section { margin-bottom: var(--s8); }
+.due-more { margin: var(--s3) 0 0; font-size: var(--fs-sm); }
 .home-body .h2 { margin-bottom: var(--s4); }
 .home-body .h2 h2 { font-size: var(--fs-xl); letter-spacing: -0.025em; }
 
@@ -77,10 +78,10 @@
   .ue-list { gap: var(--s3); margin-block: var(--s4); }
 }
 
-/* ── Sous 1200 px : les Notes passent en haut du contenu, sous l'en-tête ── */
+/* ── Sous 1200 px : les Notes passent sous le contenu (la journée et les rendus d'abord) ── */
 @media (max-width: 1199px) {
-  .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "notes" "body"; min-height: 0; }
-  .home-grid > .head { padding-block: var(--s12); }
+  .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "body" "notes"; min-height: 0; }
+  .home-body { padding-bottom: 0; }
   .notes-col { width: calc(100% - 2 * var(--s12)); max-width: var(--read); margin: 0 auto var(--s20); border: 1px solid var(--line); border-radius: var(--r-lg); }
   .notes-col .notes-card { position: static; max-height: none; padding: var(--s6); }
   .nc-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
@@ -89,9 +90,8 @@
 }
 @media (max-width: 759px) {
   .home-grid > .head, .home-body { padding-inline: var(--s4); }
-  .home-grid > .head { padding-block: var(--s8); }
+  .home-grid > .head { padding-block: var(--s4) var(--s3); }
   .home-grid > .head p { font-size: var(--fs-md); }
-  .home-body > section { margin-bottom: var(--s12); }
   .notes-col { width: calc(100% - 2 * var(--s4)); margin-bottom: var(--s12); }
   .notes-col .notes-card { padding: var(--s4); }
   .ue-list { column-gap: var(--s4); }

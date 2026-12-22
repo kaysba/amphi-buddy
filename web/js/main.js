@@ -1,6 +1,6 @@
 /* Amphi Buddy : point d'entrée. Démarrage, rafraîchissement chaque minute, écoute des événements.
    Modules ES natifs, aucune dépendance. */
-import { assignments, logout, mailsData, refreshMe, setForceNext, setStatus, store } from "./core/api.js";
+import { assignments, logout, mailsData, refreshMe, setForceNext, setStatus, store, toast } from "./core/api.js";
 import { $, main } from "./core/dom.js";
 import { on } from "./core/events.js";
 import { marqueHTML } from "./core/etablissement.js";
@@ -9,13 +9,18 @@ import { state } from "./core/state.js";
 import { initTheme, syncTheme } from "./core/theme.js";
 import { installBulles } from "./components/bulle.js";
 import { installMailClicks } from "./components/mail.js";
-import { installDepotClicks } from "./features/depot/panel.js";
+import { closeModal } from "./core/modal.js";
+import { installAdeClicks } from "./features/ade/modale.js";
+import { installDepotClicks, reprendreDepot, suspendreDepot } from "./features/depot/panel.js";
 import { newEvals, notesData } from "./features/notes/data.js";
 import { showLogin } from "./views/login.js";
-import { showAuth } from "./views/setup.js";
+import { assistantInterrompu, reprendreAssistant, showAuth } from "./views/setup.js";
 import { route } from "./router.js";
 
+const verrouille = () => document.body.classList.contains("locked");   // connexion ou assistant à l'écran
+
 function badges() {
+  if (verrouille()) return;   // pas de session : un appel réafficherait le formulaire, vidé
   assignments().then((list) => {
     const now = Date.now() / 1000;
     const n = list.filter((a) => a.status !== "rendu" && a.due && a.due < now + 7 * 86400).length;
@@ -47,14 +52,29 @@ function start() {
   badges();
 }
 
+// Une fois connecté : reprendre ce qui a été interrompu (assistant, dépôt), sinon afficher le dashboard.
+function demarrer() {
+  if (assistantInterrompu()) { reprendreAssistant(); return; }
+  start();
+  reprendreDepot();
+}
+
+// Session expirée : on redemande la connexion. Un dépôt en cours est mis de côté, puis sa fenêtre fermée.
+const reconnecter = (montrer) => (message) => {
+  const gardes = suspendreDepot();
+  montrer(gardes ? `${message} Tes fichiers sont gardés.` : message);
+  closeModal();
+};
+
 // Les modules signalent un changement ; ici on redessine la page et les pastilles.
 on("data-changed", () => { route(); badges(); });
-on("auth-required", (message) => showAuth(message));
-on("login-required", (message) => showLogin(message));
-on("logged-in", start);
+on("auth-required", reconnecter(showAuth));
+on("login-required", reconnecter(showLogin));
+on("logged-in", demarrer);
 
 hydrateIcons();
 installDepotClicks();
+installAdeClicks();
 installMailClicks();
 installBulles();
 
@@ -77,7 +97,7 @@ window.addEventListener("hashchange", () => { route(); main.focus({ preventScrol
 
 // Rafraîchit l'affichage chaque minute (ligne « maintenant », comptes à rebours).
 setInterval(() => {
-  if (document.hidden) return;
+  if (document.hidden || verrouille()) return;
   const key = location.hash.replace(/^#\/?/, "");
   if (key === "" || key === "planning" || key === "devoirs") route();
   badges();
@@ -86,11 +106,25 @@ setInterval(() => {
 initTheme();
 $("#logout").addEventListener("click", logout);
 
+// Retour de la page Microsoft : /?outlook=ok, ou la raison du refus (affichée par le formulaire de connexion).
+async function retourOutlook() {
+  const code = new URLSearchParams(location.search).get("outlook");
+  if (!code) return;
+  history.replaceState(null, "", location.pathname + location.hash);
+  if (code === "ok") { toast("Outlook connecté"); return; }
+  state.mailRetour = await fetch(`/api/mail/retour?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((d) => d.message, () => "");
+}
+
 (async function init() {
   await refreshMe();
   $("#brand-name").innerHTML = marqueHTML();
   syncTheme();
   if (state.me.demo && !state.me.setup && state.me.loggedIn) $("#logout").hidden = true;
-  if (!state.me.loggedIn) return showAuth();
-  start();
+  await retourOutlook();
+  if (!state.me.loggedIn) {
+    showAuth(state.mailRetour);
+    state.mailRetour = "";
+    return;
+  }
+  demarrer();
 })();

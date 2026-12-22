@@ -149,9 +149,15 @@ a.due-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .connect form { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .connect input { flex: 1; min-width: 240px; }
 .connect .btn.primary { margin-bottom: var(--s1); }
+.connect .field { display: block; margin-bottom: var(--s3); font-size: var(--fs-sm); font-weight: 500; }
+.connect .field input { display: block; width: 100%; max-width: 420px; margin-top: var(--s1); }
+.connect .mail-err { margin: 0 0 var(--s3); }
+.connect .mail-apres { margin: var(--s1) 0 var(--s3); font-size: var(--fs-sm); color: var(--muted); }
+.mail-secours summary { cursor: pointer; font-size: var(--fs-sm); color: var(--blue); }
+.mail-secours[open] summary { margin-bottom: var(--s3); }
 .connect.bare { padding: var(--s1) 0 0; max-width: none; }
 .connect.bare form { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.connect.bare #mail-login { grid-column: 1 / -1; justify-self: start; }
+.connect.bare [data-mail-collage] { grid-column: 1 / -1; justify-self: start; }
 .connect.bare input { min-width: 0; }
 
 /* ── Champs ─────────────────────────────────────────────── */
@@ -173,6 +179,7 @@ a.due-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ade-steps { margin: 0 0 var(--s4); padding-left: 22px; display: grid; gap: var(--s2); color: var(--ink-2); }
 .ade-input { display: flex; gap: var(--s2); margin-top: var(--s4); }
 .ade-input input { flex: 1; min-width: 0; font-size: var(--fs-sm); }
+.modal-form { padding: var(--s4) var(--s6) var(--s6); overflow: auto; overscroll-behavior: contain; }
 
 /* ── Toast ──────────────────────────────────────────────── */
 .toast {

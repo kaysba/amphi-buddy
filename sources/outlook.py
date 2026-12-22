@@ -16,11 +16,52 @@ import time
 import urllib.parse
 
 from .common import SourceError, delete_secret, http_post_json, load_secret, save_secret
+from .defaults import DEFAULTS
+from .journal import LOG
 from .settings import opt
 
 TOKEN_FILE = "outlook_token.json"
 SCOPE = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access"
 IMAP_HOST = "outlook.office365.com"
+DEMANDES_MAX = 5      # connexions commencées et pas finies (deux clics ne s'annulent pas)
+
+# Ce que la page affiche quand Microsoft ne donne pas l'accès. Textes fixes : l'adresse de retour est lisible et
+# fabricable par n'importe qui, rien de ce qu'elle contient n'est réaffiché.
+REFUS = {
+    "annule": "Connexion annulée sur la page Microsoft. Recommence et accepte la demande. Si Microsoft parlait d'un "
+              "administrateur, ton université bloque cet accès : utilise Outlook dans ton navigateur.",
+    "admin": "Ton université demande l'accord d'un administrateur pour cet accès. Amphi Buddy ne peut pas lire tes mails : "
+             "utilise Outlook dans ton navigateur.",
+    "compte": "Ce compte Microsoft n'est pas accepté. Recommence et choisis ton adresse de l'université.",
+    "expire": "Cette demande de connexion n'est plus valable. Clique à nouveau sur « Ouvrir la connexion Microsoft ».",
+    "session": "Ta session Amphi Buddy avait expiré. Reconnecte-toi, puis recommence la connexion Outlook.",
+    "echec": "La connexion Outlook n'a pas abouti. Recommence ; si ça échoue encore, ouvre « Ça n'a pas marché ? ».",
+}
+
+
+class RefusOutlook(SourceError):
+    """Connexion Outlook non aboutie. `refus` est une clé de REFUS ; `code` le numéro AADSTS de Microsoft, s'il y en a un."""
+
+    def __init__(self, refus, message=None, code=""):
+        super().__init__(message or REFUS[refus] + (f" (code {code})" if code else ""))
+        self.refus = refus
+
+
+def code_microsoft(description):
+    trouve = re.search(r"AADSTS\d+", str(description or ""))
+    return trouve.group(0) if trouve else ""
+
+
+def classer_refus(erreur, description):
+    """Clé de REFUS d'après la réponse de Microsoft."""
+    code = code_microsoft(description)
+    if code == "AADSTS90094":                       # accord d'un administrateur exigé
+        return "admin"
+    if code == "AADSTS50020":                       # compte inconnu de cette université
+        return "compte"
+    if erreur in ("access_denied", "consent_required") or code in ("AADSTS65001", "AADSTS65004"):
+        return "annule"
+    return "echec"
 
 
 class Outlook:
@@ -28,7 +69,7 @@ class Outlook:
 
     def __init__(self, address_fn=lambda: opt("MAIL_ADRESSE")):
         self._address_fn = address_fn
-        self._pending = None  # (state, verifier, redirect_uri)
+        self._pending = {}    # state -> (verifier, redirect_uri)
 
     @property
     def address(self):
@@ -53,41 +94,66 @@ class Outlook:
     def connected(self):
         return bool(load_secret(TOKEN_FILE))
 
+    def client_est_thunderbird(self):
+        """L'identifiant par défaut est celui de Thunderbird : Microsoft affiche ce nom à la connexion."""
+        return self.client_id == DEFAULTS["MS_CLIENT_ID"]
+
+    def loopback_possible(self):
+        """Microsoft peut-il renvoyer directement vers l'appli ? Vérifié pour l'identifiant et l'adresse de retour par
+        défaut seulement ; une application personnelle (config.py) garde l'adresse qu'elle a déclarée."""
+        return self.client_est_thunderbird() and self.redirect_uri == DEFAULTS["MS_REDIRECT_URI"]
+
     # ── Connexion (une fois) ────────────────────────────────
-    def auth_url(self):
+    def auth_url(self, port=None):
+        """Page de connexion Microsoft. Avec `port`, Microsoft renvoie vers l'appli elle-même (racine seulement : un
+        sous-chemin est refusé) ; sans, vers une adresse à recopier à la main."""
+        redirection = f"http://localhost:{port}/" if port and self.loopback_possible() else self.redirect_uri
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         state = secrets.token_urlsafe(16)
-        self._pending = (state, verifier, self.redirect_uri)
+        self._pending[state] = (verifier, redirection)
+        while len(self._pending) > DEMANDES_MAX:
+            self._pending.pop(next(iter(self._pending)))
         q = {
-            "client_id": self.client_id, "response_type": "code", "redirect_uri": self.redirect_uri,
+            "client_id": self.client_id, "response_type": "code", "redirect_uri": redirection,
             "response_mode": "query", "scope": SCOPE, "state": state, "login_hint": self.address,
             "code_challenge": challenge, "code_challenge_method": "S256", "prompt": "select_account",
         }
         return f"{self.authority}/authorize?{urllib.parse.urlencode(q)}"
 
-    def finish_auth(self, pasted_url):
-        if not self._pending:
-            raise SourceError("Clique d'abord sur « Ouvrir la connexion Microsoft », puis colle l'adresse obtenue.")
-        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(pasted_url.strip()).query))
+    def finish_auth(self, adresse):
+        """Adresse de retour (reçue par le serveur, ou collée) : échange le code contre un jeton."""
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(adresse.strip()).query))
+        if "state" not in q or not ("code" in q or "error" in q):
+            raise RefusOutlook("expire", "Adresse collée incorrecte : copie toute l'adresse de l'onglet "
+                                         "(https://localhost/?code=…)")
+        demande = self._pending.pop(q["state"], None)   # un state ne sert qu'une fois ; un state inconnu ne touche à rien
+        if demande is None:
+            raise RefusOutlook("expire")
         if "error" in q:
-            raise SourceError(f"Microsoft a refusé : {q.get('error_description', q['error'])}")
-        if q.get("state") != self._pending[0] or "code" not in q:
-            raise SourceError("Adresse collée incorrecte : copie toute l'adresse de l'onglet (https://localhost/?code=…)")
+            raise self._refus(q["error"], q.get("error_description"))
         tok = http_post_json(f"{self.authority}/token", {
             "client_id": self.client_id, "grant_type": "authorization_code", "code": q["code"],
-            "redirect_uri": self._pending[2], "code_verifier": self._pending[1], "scope": SCOPE,
+            "redirect_uri": demande[1], "code_verifier": demande[0], "scope": SCOPE,
         })
+        if "access_token" not in tok:
+            # ici une erreur « access_denied » n'a pas de sens : on ne garde que le numéro, jamais le texte
+            raise self._refus(tok.get("error"), tok.get("error_description"))
         self._store(tok)
-        self._pending = None
+
+    def _refus(self, erreur, description):
+        refus, code = classer_refus(erreur, description), code_microsoft(description)
+        LOG.warning("[outlook] connexion refusée : %s %s", refus, code)   # jamais la description : elle peut citer l'adresse
+        return RefusOutlook(refus, code=code if refus == "echec" else "")
 
     def disconnect(self):
-        self._pending = None
+        self.oublier_demandes()
         delete_secret(TOKEN_FILE)
 
+    def oublier_demandes(self):
+        self._pending.clear()
+
     def _store(self, tok):
-        if "access_token" not in tok:
-            raise SourceError(f"Connexion Outlook échouée : {tok.get('error_description', tok)}"[:400])
         old = load_secret(TOKEN_FILE) or {}
         save_secret(TOKEN_FILE, {
             "access_token": tok["access_token"],
@@ -119,7 +185,8 @@ class Outlook:
             imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=25)
             imap.authenticate("XOAUTH2", lambda _: auth)
         except imaplib.IMAP4.error as e:
-            raise SourceError(f"Outlook a refusé la connexion IMAP : {e}")
+            raise SourceError("Outlook a refusé la connexion. Vérifie ton adresse dans Réglages > Mails, ou déconnecte puis "
+                              f"reconnecte Outlook. (détail : {e})")
         try:
             imap.select("INBOX", readonly=True)
             _, data = imap.uid("search", None, "ALL")

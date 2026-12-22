@@ -1,6 +1,7 @@
 /* Vue : Aujourd'hui (accueil). */
 import { assignments, errorBox, mailsData, planning, skel } from "../core/api.js";
 import { addDays, hm, longDay, relDay, sameDay, startOfDay } from "../core/dates.js";
+import { pourAccueil } from "../core/devoirs.js";
 import { $, esc, main } from "../core/dom.js";
 import { state } from "../core/state.js";
 import { renderDS } from "../components/ds.js";
@@ -17,13 +18,14 @@ export async function viewHome() {
       <div><h1>Bonjour${me.prenom ? ` ${esc(me.prenom)}` : ""}</h1><p id="next">${longDay(today)}</p></div>
       ${me.demo ? '<span class="demo-banner">Mode démo : données fictives</span>' : ""}
     </header>
-    <aside class="notes-col" aria-label="Notes"><div class="notes-card" id="home-notes">${skel(5)}</div></aside>
     <div class="home-body">
       <section class="day" id="day"><div class="day-top"><h2>Ta journée</h2><span></span></div>${skel(2)}</section>
       <section><div class="h2"><h2>À rendre</h2><a href="#/devoirs">Tous les devoirs</a></div><div id="home-due">${skel(4)}</div></section>
       <section id="home-ds"><div class="h2"><h2>DS à venir</h2><a href="#/planning">Planning</a></div>${skel(3)}</section>
       <section><div class="h2"><h2>Mails récents</h2><a href="#/mails">Boîte de réception</a></div><div id="home-mail">${skel(4)}</div></section>
-    </div></div>`;
+    </div>
+    <aside class="notes-col" aria-label="Notes"><div class="notes-card" id="home-notes">${skel(5)}</div></aside>
+  </div>`;
   renderNotesCard();
 
   // Les réponses peuvent arriver après qu'on a quitté l'accueil : on n'écrit que si la page est encore là.
@@ -50,16 +52,20 @@ export async function viewHome() {
         : `<div class="day-empty">Pas de cours aujourd'hui.${next ? ` Prochain : ${esc(next.title)}, ${relDay(next.s)} à ${hm(next.s)}.` : ""}</div>`}`;
   }).catch((e) => { const b = here("#day"); if (b) b.innerHTML = errorBox(e, "Emploi du temps"); });
 
-  planning(today, addDays(today, 60)).then(renderDS)
-    .catch((e) => { const b = here("#home-ds"); if (b) b.innerHTML = errorBox(e, "Emploi du temps"); });
+  planning(today, addDays(today, 60)).then(renderDS).catch((e) => {
+    const b = here("#home-ds");
+    if (!b) return;
+    if (e.code === "ade_not_set") b.hidden = true;   // « Ta journée » le dit déjà : une fois suffit
+    else b.innerHTML = errorBox(e, "Emploi du temps");
+  });
 
   assignments().then((list) => {
     if (!here("#home-due")) return;
-    const now = Date.now() / 1000;
-    const todo = list.filter((a) => a.status !== "rendu" && a.due && a.due > now - 7 * 86400)
-      .sort((a, b) => a.due - b.due).slice(0, 3);
-    $("#home-due").innerHTML = todo.length ? `<div class="due-list">${todo.map(dueRow).join("")}</div>`
-      : '<div class="empty">Rien à rendre pour le moment.</div>';
+    const { visibles, retardsCaches: n } = pourAccueil(list, Date.now() / 1000);
+    const autres = visibles.length ? `Et ${n} autre${n > 1 ? "s" : ""} devoir${n > 1 ? "s" : ""}` : `${n} devoir${n > 1 ? "s" : ""}`;
+    $("#home-due").innerHTML = (visibles.length ? `<div class="due-list">${visibles.map(dueRow).join("")}</div>`
+      : '<div class="empty">Rien à rendre pour le moment.</div>')
+      + (n ? `<p class="due-more"><a class="linkish" href="#/devoirs">${autres} en retard</a></p>` : "");
   }).catch((e) => { const b = here("#home-due"); if (b) b.innerHTML = errorBox(e, "Moodle"); });
 
   mailsData().then((m) => {

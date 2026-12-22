@@ -74,8 +74,7 @@ class Moodle:
                     r"authCAS|auth/cas|auth/shibboleth|auth/oauth2/login|auth/saml2|auth/oidc", l)), None)
 
         cas_login(s, self.base + "/login/index.php", self.login, self.password, on_site, follow_link=sso_link,
-                  refused=refus_connexion() + " "
-                          "Si tu as la double authentification, utilise MOODLE_TOKEN dans config.py (voir README, « Pour aller plus loin »).")
+                  refused=refus_connexion())
 
         # Vérification + jeton mobile
         passport = str(random.randint(10**6, 10**9))
@@ -86,14 +85,15 @@ class Moodle:
         m = re.search(r"moodlemobile://token=([A-Za-z0-9+/=]+)", location + body.decode("utf-8", "replace"))
         if not m:
             if "/login/" in location or "/login/" in url:
-                raise SourceError("Connexion automatique à Moodle impossible (page de login inattendue). "
-                                  "Utilise MOODLE_TOKEN dans config.py (voir README, « Pour aller plus loin »).")
-            raise SourceError("Moodle n'a pas fourni de jeton : le service mobile est peut-être désactivé. "
-                              "Utilise MOODLE_TOKEN dans config.py (voir README, « Pour aller plus loin »).")
+                raise SourceError("Connexion automatique à Moodle impossible (page de connexion inattendue). Réessaie dans "
+                                  "quelques minutes ; si ça continue, voir « Jeton Moodle manuel » dans le README.")
+            raise SourceError("Moodle n'a pas ouvert la connexion (service mobile peut-être désactivé). Réessaie dans "
+                              "quelques minutes ; si ça continue, voir « Jeton Moodle manuel » dans le README.")
         decoded = base64.b64decode(m.group(1)).decode("utf-8", "replace")
         parts = decoded.split(":::")
         if len(parts) < 2:
-            raise SourceError("Jeton Moodle illisible.")
+            raise SourceError("La réponse de Moodle est illisible. Réessaie ; si ça continue, voir « Jeton Moodle manuel » "
+                              "dans le README.")
         return parts[1]
 
     # ── Appels API ──────────────────────────────────────────
@@ -270,7 +270,7 @@ class Moodle:
             for a in c.get("assignments", []):
                 if a["id"] == assign_id:
                     return a
-        raise SourceError("Devoir introuvable.")
+        raise SourceError("Devoir introuvable sur Moodle. Clique sur Actualiser.")
 
     def depot_state(self, assign_id):
         """État actuel du dépôt, relu depuis Moodle (ne suppose jamais qu'une opération a réussi)."""
@@ -303,14 +303,16 @@ class Moodle:
                 err.code = resp.get("errorcode", "")
                 raise self._refuse(err)
             if not (isinstance(resp, list) and resp and resp[0].get("itemid")):
-                raise SourceError("Moodle n'a pas confirmé la réception du fichier.")
+                raise SourceError("Moodle n'a pas confirmé la réception du fichier. Vérifie la page Moodle du devoir, "
+                                  "puis réessaie.")
             itemid = resp[0]["itemid"]
         return itemid
 
     def _check_warnings(self, warnings):
         if warnings:
             msgs = [w.get("message", "") for w in warnings if isinstance(w, dict)] if isinstance(warnings, list) else []
-            raise SourceError("Moodle a refusé l'opération : " + (" ".join(m for m in msgs if m) or str(warnings)))
+            raise SourceError("Moodle a refusé l'opération : " + (" ".join(m for m in msgs if m) or str(warnings))
+                              + " Ouvre la page Moodle du devoir pour le faire à la main.")
 
     def save_submission(self, assign_id, itemid, texte=None):
         plugindata = {}
@@ -336,7 +338,8 @@ class Moodle:
         try:
             return http_get(self.file_url(fileurl), timeout=120)
         except OSError as e:
-            raise SourceError(f"Impossible de relire un fichier déjà déposé : {e}")
+            raise SourceError(f"Impossible de relire un fichier déjà déposé : ton dépôt n'a pas été modifié. Réessaie, "
+                              f"ou choisis « Remplacer mon dépôt actuel ». (détail : {e})")
 
     def save_draft(self, assign_id, fichiers, garder_existants=True, upload_max=None, state=None):
         """fichiers : [(nom, octets)]. Remplace le brouillon Moodle : si garder_existants, les fichiers
@@ -361,7 +364,7 @@ class Moodle:
             raise SourceError(depot["raison_fermeture"] or "Dépôt fermé.")
         reste = [f for f in depot["fichiers_actuels"] if f["nom"] != nom]
         if len(reste) == len(depot["fichiers_actuels"]):
-            raise SourceError("Ce fichier n'est pas dans ton dépôt.")
+            raise SourceError("Ce fichier n'est pas dans ton dépôt. Clique sur Actualiser.")
         if not reste:
             raise SourceError("Impossible de vider le dépôt depuis le dashboard : utilise la page Moodle.")
         itemid = None
@@ -453,22 +456,24 @@ def verifier_envoi(depot, fichiers, garder_existants, upload_max=None):
     if not depot["fichiers"]:
         raise SourceError("Ce devoir n'accepte pas de fichiers : utilise la page Moodle.")
     if not fichiers:
-        raise SourceError("Aucun fichier à envoyer.")
+        raise SourceError("Aucun fichier à envoyer : ajoute-en un.")
     noms = [n for n, _ in fichiers]
     if len(set(noms)) != len(noms):
-        raise SourceError("Deux fichiers portent le même nom.")
+        raise SourceError("Deux fichiers portent le même nom : renomme l'un des deux.")
     gardes = [f for f in depot["fichiers_actuels"] if f["nom"] not in noms] if garder_existants else []
     if len(noms) + len(gardes) > depot["max_fichiers"]:
         raise SourceError(f"Trop de fichiers : ce devoir en accepte {depot['max_fichiers']} au maximum "
-                          f"(tu en as {len(noms) + len(gardes)}).")
+                          f"(tu en as {len(noms) + len(gardes)}). Retire les fichiers en trop.")
     for nom, taille in fichiers:
         if not nom or "/" in nom or "\\" in nom:
-            raise SourceError("Nom de fichier invalide.")
+            raise SourceError("Nom de fichier invalide : renomme le fichier.")
         limite = depot["taille_max"]
         if limite and taille > limite:
-            raise SourceError(f"{nom} est trop gros ({_taille(taille)}) : ce devoir accepte {_taille(limite)} au maximum.")
+            raise SourceError(f"{nom} est trop gros ({_taille(taille)}) : ce devoir accepte {_taille(limite)} au maximum. "
+                              "Compresse-le ou allège-le.")
         if upload_max and taille > upload_max:
-            raise SourceError(f"{nom} dépasse la limite du dashboard ({_taille(upload_max)}).")
+            raise SourceError(f"{nom} dépasse la limite du dashboard ({_taille(upload_max)}) : allège-le, ou dépose-le "
+                              "sur la page Moodle.")
         if depot["types"] and not any(nom.lower().endswith(t) for t in depot["types"]):
             ok = " ou ".join(depot["types"])
             raise SourceError(f"{nom} n'est pas accepté : ce devoir demande un {ok}.")

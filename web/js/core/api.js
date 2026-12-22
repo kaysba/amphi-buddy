@@ -5,6 +5,9 @@ import { state } from "./state.js";
 import { emit } from "./events.js";
 
 export const store = {};
+export const MUET = "Amphi Buddy ne répond plus : relance-le, puis actualise la page.";
+const injoignable = () => { throw new TypeError(MUET); };   // TypeError : voir features/appli/bureau.js
+const illisible = (statut) => ({ error: `Réponse illisible (HTTP ${statut}). Actualise la page, ou relance Amphi Buddy.` });
 const status = { moodle: "idle", ade: "idle", notes: "idle", mail: "idle" };
 let forceNext = false;
 export const setForceNext = (v) => { forceNext = v; };
@@ -13,9 +16,9 @@ export async function api(path, { maxAge = 300000, source } = {}) {
   const hit = store[path];
   if (!forceNext && hit && Date.now() - hit.t < maxAge) return hit.p;
   const sep = path.includes("?") ? "&" : "?";
-  const p = fetch(path + (forceNext ? `${sep}refresh=1` : ""))
+  const p = fetch(path + (forceNext ? `${sep}refresh=1` : "")).catch(injoignable)
     .then(async (r) => {
-      const data = await r.json().catch(() => ({ error: `Réponse illisible (HTTP ${r.status})` }));
+      const data = await r.json().catch(() => illisible(r.status));
       if (!r.ok || data.error) {
         const e = new Error(data.error || `HTTP ${r.status}`);
         e.code = data.code;
@@ -50,7 +53,7 @@ export function setStatus(src, s, msg) {
 export function errorBox(e, what) {
   if (e.code === "ade_not_set") {
     return `<div class="empty">Ton emploi du temps n'est pas encore relié au dashboard.
-      <a class="linkish" href="#/reglages">Ajouter mon lien ADE dans les réglages</a></div>`;
+      <p><button class="btn" type="button" data-ade>Ajouter mon lien ADE</button></p></div>`;
   }
   return `<div class="err"><b>${esc(what)} indisponible</b>${esc(e.message)}</div>`;
 }
@@ -74,8 +77,8 @@ export const resources = () => api("/api/resources", { source: "moodle", maxAge:
 
 /* ── Envoi JSON commun (connexion, réglages) ───────────── */
 export async function postJSON(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-  const data = await r.json().catch(() => ({ error: `Réponse illisible (HTTP ${r.status})` }));
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).catch(injoignable);
+  const data = await r.json().catch(() => illisible(r.status));
   if (!r.ok || data.error) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { code: data.code });
   return data;
 }

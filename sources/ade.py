@@ -9,7 +9,8 @@ from .settings import opt
 
 NOT_SET = "ADE_NOT_SET"
 MSG_CONSULTATION = "Ce lien sert à consulter ADE, pas à l'exporter. Utilise « Exporter l'agenda »."
-MSG_PAS_EDT = "Ce lien ne renvoie pas d'emploi du temps."
+MSG_PAS_EDT = ("Ce lien ne renvoie pas d'emploi du temps. Dans ADE, reprends « Exporter l'agenda » puis « Générer URL », "
+               "et copie la nouvelle adresse.")
 
 TYPE_RULES = [
     ("Examen", r"\b(examen|exam|ds|cc|partiel|contr[ôo]le|soutenance|évaluation)\b"),

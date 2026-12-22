@@ -4,6 +4,7 @@ import { $ } from "../../core/dom.js";
 import { icon } from "../../core/icons.js";
 import { emit } from "../../core/events.js";
 import { profil } from "../../core/etablissement.js";
+import { lienAde } from "../../core/ade.js";
 
 export function adeForm() {
   const site = ((profil() || {}).services.edt || {}).site || "";   // adresse d'ADE de l'établissement
@@ -12,7 +13,7 @@ export function adeForm() {
       <li>Ouvre ADE avec le bouton ci-dessous et affiche ton emploi du temps.</li>
       <li>Clique sur l'icône <b>Exporter l'agenda</b> (un calendrier avec une flèche).</li>
       <li>Choisis une période quelconque, puis clique sur <b>Générer URL</b>.</li>
-      <li>Copie l'adresse obtenue (elle contient <code>anonymous_cal.jsp</code>) et colle-la ci-dessous.</li>
+      <li>Copie l'adresse obtenue (elle contient <code>anonymous_cal.jsp</code>), reviens ici et fais <b>Ctrl+V</b> (⌘V sur Mac), n'importe où sur la page.</li>
     </ol>
     <a class="btn" href="${site}" target="_blank" rel="noopener">${icon("external")}Ouvrir ADE</a>
     <form class="ade-input" novalidate>
@@ -59,4 +60,15 @@ export function bindAdeForm(root, onOk) {
   };
   form.addEventListener("submit", (ev) => { ev.preventDefault(); check(); });
   input.addEventListener("paste", () => setTimeout(check, 0));
+  // Coller le lien ailleurs sur la page suffit aussi. L'écouteur se retire quand le formulaire a disparu.
+  const ailleurs = (ev) => {
+    if (!form.isConnected) { document.removeEventListener("paste", ailleurs); return; }
+    if (!form.getClientRects().length || ev.target.closest?.("input, textarea, [contenteditable]")) return;   // masqué, ou autre champ
+    const lien = lienAde(ev.clipboardData.getData("text"));
+    if (!lien) return;
+    ev.preventDefault();
+    input.value = lien;
+    check();
+  };
+  document.addEventListener("paste", ailleurs);
 }

@@ -176,7 +176,7 @@ def http_post_multipart(url, fields, files, timeout=300):
     try:
         return json.loads(raw.decode("utf-8"))
     except ValueError:
-        raise SourceError("Réponse illisible de Moodle pendant l'envoi.")
+        raise SourceError("Réponse illisible de Moodle pendant l'envoi. Vérifie la page Moodle du devoir avant de recommencer.")
 
 
 # ── Parseur de formulaires HTML ─────────────────────────────

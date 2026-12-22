@@ -27,7 +27,7 @@ export async function viewMails() {
     const box = holder;
     if (!box.isConnected) return;
     if (e.code === "mail_not_connected") {
-      box.innerHTML = mailConnect();
+      box.innerHTML = mailConnect({ avecAdresse: true });
       bindMailConnect(box, () => emit("data-changed", "mails"));
     } else box.innerHTML = errorBox(e, "Outlook");
   }
