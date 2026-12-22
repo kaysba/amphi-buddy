@@ -3,6 +3,7 @@ import datetime as dt
 import io
 import time
 import zipfile
+from urllib.parse import quote
 
 COURSES = [
     ("R3.01", "R3.01 Développement web"),
@@ -32,6 +33,8 @@ PLAN = [  # (jour 0=lundi, h début, durée h, titre, salle, prof)
 
 # Évaluations datées (jours à partir d'aujourd'hui, h début, durée h, titre, salle, prof).
 # Elles couvrent les trois couleurs du bloc « DS à venir » et un faux positif (ADS n'est pas un DS).
+# Page d'un DS : R3.08 a tout (son évaluation « DS2 » est au même jour dans _MODULES), R3.06 et R3.01 n'ont pas
+# d'évaluation dans le relevé (estimation), R3.05 n'a pas d'annales.
 DS_DEMO = [
     (1, 8, 2, "DS - R3.08 Probabilités", "Amphi Ouest", "Mme Haddad"),
     (5, 9, 1.5, "DS - R3.06 Architecture des réseaux", "Amphi Est", "M. Garnier"),
@@ -74,12 +77,13 @@ def events(start, end):
 
 
 def _f(name, size, days):
-    return {"name": name, "size": size, "path": "/", "fileurl": "", "modified": time.time() - days * 86400}
+    return {"name": name, "size": size, "path": "/", "fileurl": f"demo://doc/{name}", "modified": time.time() - days * 86400}
 
 
 def _item(i, name, kind, cat, days, files=None, corr=False, mod="resource"):
+    url = f"/api/file?u={quote(files[0]['fileurl'], safe='')}" if files else "#"   # un document de démo s'ouvre vraiment
     return {"id": i, "name": name, "kind": kind, "mod": mod, "category": cat, "correction": corr,
-            "url": "#", "external": None, "files": files or [], "modified": time.time() - days * 86400}
+            "url": url, "external": None, "files": files or [], "modified": time.time() - days * 86400}
 
 
 def resources():
@@ -298,9 +302,9 @@ def delete_file(i, nom):
 
 def file_bytes(url):
     """Contenu d'un fichier de démo (demo://id/nom) et son type MIME."""
-    i, nom = url[len("demo://"):].split("/", 1)
-    data = _state(int(i))["fichiers"].get(nom) or _demo_file(nom)
-    return data, ("application/pdf" if nom.endswith(".pdf") else "application/zip" if nom.endswith(".zip") else "text/plain")
+    i, nom = url[len("demo://"):].split("/", 1)   # i : id du devoir, ou « doc » pour un document de cours
+    data = (_state(int(i))["fichiers"].get(nom) if i != "doc" else None) or _demo_file(nom)
+    return data, ("application/pdf" if nom.endswith(".pdf") else "application/zip" if nom.endswith(".zip") else "text/plain; charset=utf-8")
 
 
 def mails():
@@ -341,7 +345,7 @@ _MODULES = {
         ("R3.07", "SQL dans un langage de programmation", "ressource", {2: 10, 4: 12},
          [("TP Jointures", 15, 15, .5), ("DS SQL", 5, 17.5, .5)]),
         ("R3.08", "Probabilités", "ressource", {5: 15},
-         [("DS1", 18, 8.5, .5), ("DS2", -9, None, .5)]),
+         [("DS1", 18, 8.5, .5), ("DS2", -1, None, .5)]),
         ("R3.09", "Cryptographie et sécurité", "ressource", {3: 8, 5: 6}, []),
         ("R3.10", "Management des systèmes d'information", "ressource", {4: 10, 6: 12},
          [("Étude de cas", 14, 7, 1)]),

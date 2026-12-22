@@ -8,6 +8,7 @@ import { subjectOf, subjStyle } from "../core/subjects.js";
 import { icon } from "../core/icons.js";
 import { creneau } from "../core/creneaux.js";
 import { cherchable, liensCours } from "../core/cours.js";
+import { isDS, lienDS } from "../core/ds.js";
 import { openModal, trapFocus } from "../core/modal.js";
 
 const MOBILE = "(max-width: 759px)";   // même seuil que la barre du bas et la liste de créneaux (components.css)
@@ -18,12 +19,15 @@ function infos(ev) {
   return lignes.length ? `<dl class="bulle-infos">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "";
 }
 
+// DS à venir ou en cours : sa page de préparation est l'action principale. Hors de la zone « cours », que Moodle redessine.
+const preparable = (ev) => isDS(ev.title) && ev.e > new Date();
+
 function zoneCours(ev, etat) {
   if (etat.phase === "charge") return '<p class="bulle-note">Recherche du cours sur Moodle…</p>';
   if (etat.phase === "erreur") return '<p class="bulle-note">Ressources indisponibles pour le moment.</p>';
   const { liens, note } = liensCours(ev, etat.courses);
   if (!liens.length) return `<p class="bulle-note">${esc(note)}</p>`;
-  return `<div class="bulle-liens">${liens.map((l, i) => `<a class="btn ${i ? "ghost" : "primary"}" href="${esc(l.href)}" data-bulle-lien>${esc(l.label)}</a>`).join("")}</div>`;
+  return `<div class="bulle-liens">${liens.map((l, i) => `<a class="btn ${i || preparable(ev) ? "ghost" : "primary"}" href="${esc(l.href)}" data-bulle-lien>${esc(l.label)}</a>`).join("")}</div>`;
 }
 
 function contenu(ev, etat) {
@@ -32,6 +36,7 @@ function contenu(ev, etat) {
       <button class="btn icon ghost" type="button" data-bulle-fermer aria-label="Fermer">${icon("close")}</button></header>
     <p class="bulle-quand"><span class="tag subj">${esc(ev.type === "Autre" ? "Cours" : ev.type)}</span><span>${esc(`${longDay(ev.s)}, ${hm(ev.s)} – ${hm(ev.e)}`)}</span></p>
     ${infos(ev)}
+    ${preparable(ev) ? `<p class="bulle-ds"><a class="btn primary" href="${esc(lienDS(ev))}" data-bulle-lien>Préparer ce DS</a></p>` : ""}
     <div class="bulle-cours" aria-live="polite">${zoneCours(ev, etat)}</div></div>`;
 }
 
