@@ -36,8 +36,8 @@
 .side-foot { margin-top: auto; padding-top: var(--s6); display: grid; }
 .side-foot .side-btn { width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; }
 #logout { padding-left: calc(var(--s3) + 32px); color: var(--muted); }
-.sources { list-style: none; margin: 0 0 var(--s3); padding: 0 var(--s3); display: grid; gap: var(--s1); font-size: var(--fs-xs); color: var(--muted); }
-.sources li { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.sources { list-style: none; margin: 0 0 var(--s3); padding: 0 0 0 var(--s3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); font-size: var(--fs-xs); color: var(--muted); }
+.sources li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s2); white-space: nowrap; }
 .sources li span { margin-left: auto; padding-left: var(--s1); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dot-idle); flex: none; }
 .dot.ok { background: var(--green); }

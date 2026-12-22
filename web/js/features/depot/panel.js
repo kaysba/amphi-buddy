@@ -9,6 +9,10 @@ import { subjectOf, subjTag } from "../../core/subjects.js";
 import { depotStore, disableDepot, rememberFiles } from "../../components/due.js";
 import { fmtSize, fmtWhen, plural, typeLabel, constraints, checkFile, flags } from "./checks.js";
 import { previewItem } from "./preview.js";
+import { fichiersGardes, mettreDeCote, reprendre } from "./reprise.js";
+import { state } from "../../core/state.js";
+
+let courant = null;   // état du panneau ouvert
 
 function sendXhr(url, body, onProgress, tooBig) {
   return new Promise((resolve, reject) => {
@@ -131,11 +135,13 @@ function renderDone(st) {
     <button class="btn primary" type="button" data-act="close">Fermer</button></footer>`;
 }
 
-function openDepot(id) {
+function openDepot(id, repris) {   // repris : dépôt mis de côté par une session expirée
   const a = depotStore[id];
   if (!a || $("#depot-modal")) return;
-  const st = { a, depot: a.depot, staged: [], garder: true, view: "form", busy: false, msg: "", errs: [], dirty: false,
-    verifie: false, decl: false, opener: document.activeElement, result: null, sent: [] };
+  const st = { a, depot: a.depot, staged: repris ? repris.staged : [], garder: repris ? repris.garder : true, view: "form",
+    busy: false, msg: repris && repris.staged.length ? "Tes fichiers sont toujours là : vérifie, puis envoie." : "",
+    errs: [], dirty: false, verifie: false, decl: false, opener: document.activeElement, result: null, sent: [] };
+  courant = st;
   const { box, close } = openModal({
     id: "depot-modal",
     className: "dp",
@@ -148,6 +154,7 @@ function openDepot(id) {
     },
     onBackdrop: (shut) => { if (!st.busy && st.view === "form") shut(); },
     onClose: () => {
+      courant = null;
       clearInterval(st.timer);
       if (st.dirty) { delete store["/api/assignments"]; emit("data-changed", "assignments"); }
     },
@@ -215,7 +222,7 @@ function openDepot(id) {
     render(st.view === "review" ? null : "[data-act=save]");
     try { await fn(); } catch (e) {
       st.busy = false;
-      if (e.code === "login_required") { close(); emit("login-required", "Ta session a expiré. Reconnecte-toi."); return; }
+      if (e.code === "login_required") { emit("login-required", "Ta session a expiré. Reconnecte-toi."); return; }   // main.js garde les fichiers et ferme
       if (e.code === "depot_refuse") {
         disableDepot();
         st.dirty = true;
@@ -292,9 +299,20 @@ function openDepot(id) {
     if (s.depot && !st.busy && st.view === "form") {
       st.depot = s.depot;
       rememberFiles({ ...a, depot: s.depot });
-      if (!st.staged.length) render();
+      if (!st.staged.length || repris) render();
     }
   }).catch(() => {});
+}
+
+// Session expirée : met de côté le panneau ouvert. Renvoie vrai si des fichiers attendent la reconnexion.
+export function suspendreDepot() {
+  if (courant) mettreDeCote({ id: courant.a.id, staged: courant.staged, garder: courant.garder, login: state.me.login });
+  return fichiersGardes();
+}
+
+export function reprendreDepot() {
+  const repris = reprendre(state.me.login);
+  if (repris) openDepot(repris.id, repris);
 }
 
 // Bouton « Déposer » d'une ligne de devoir, où qu'elle soit.

@@ -5,7 +5,7 @@
   border: 1px solid var(--field); border-radius: var(--r-sm); background: var(--surface);
 }
 .wizard label > input:not([type=checkbox]) { margin-top: 6px; padding: 10px 12px; }
-.wizard .remember { display: flex; align-items: center; gap: 9px; font-weight: 400; margin: 2px 0 10px; cursor: pointer; }
+.wizard .remember { display: flex; align-items: center; gap: 9px; font-weight: 400; margin: 2px 0 0; cursor: pointer; }
 .wizard .remember input { width: 17px; height: 17px; margin: 0; }
 .wizard .msg { margin: 0 0 14px; padding: 9px 12px; border-radius: var(--r-sm); background: var(--err-bg); border: 1px solid var(--err-line); color: var(--err-ink); font-size: 14px; }
 .wizard .msg:empty { display: none; }

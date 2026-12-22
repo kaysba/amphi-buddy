@@ -48,7 +48,7 @@ try:
     from sources.journal import LOG  # noqa: E402
     from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
     from sources.notes import Notes  # noqa: E402
-    from sources.outlook import Outlook  # noqa: E402
+    from sources.outlook import REFUS, Outlook, RefusOutlook, classer_refus  # noqa: E402
     from sources.settings import opt  # noqa: E402
 except Exception:  # noqa: BLE001 — sans console (exe, pythonw) une erreur ici ne se verrait nulle part
     if not LANCE_A_LA_MAIN:
@@ -237,7 +237,7 @@ def api_logout():
     """Ferme la session. Les réglages (settings.json : lien ADE, couleurs…) restent."""
     SESSION.update(ok=False, login="", prenom="", mail="")
     moodle.set_credentials("", "")
-    outlook._pending = None
+    outlook.oublier_demandes()
     notes.forget()          # mot de passe et cookies de la passerelle
     sso_session.jar.clear()
     DEMO_STATE["mail"] = not DEMO_SETUP
@@ -460,6 +460,7 @@ def api_me(_q):
             "notes": DEMO or notes.has_password(),
         },
         "mail": mail_address(),
+        "mailConnexion": {"direct": DEMO or outlook.loopback_possible(), "thunderbird": outlook.client_est_thunderbird()},
         "application": {"version": __version__, "exe": chemins.gelee(), "raccourci": raccourci.disponible()},
     }
     if logged_in():
@@ -529,8 +530,39 @@ def api_notes_login(payload):
     return {"ok": True}
 
 
-def api_mail_auth_url(_q, _force):
-    return {"url": outlook.auth_url()}
+def api_mail_auth_url(q, _force):
+    """Adresse à ouvrir. ?collage=1 : la méthode de secours, où l'on recopie l'adresse à la main."""
+    port = None if q.get("collage", [""])[0] == "1" else PORT_ACTUEL[0]
+    if DEMO:   # jamais de vraie page Microsoft en démo : le « retour » revient directement à l'appli
+        if not port:
+            return {"url": "about:blank"}
+        DEMO_STATE["oauth"] = secrets.token_urlsafe(12)
+        return {"url": f"http://localhost:{port}/?code=demo&state={DEMO_STATE['oauth']}"}
+    return {"url": outlook.auth_url(port)}
+
+
+def retour_outlook(adresse):
+    """Microsoft renvoie vers « / » avec code et state. Renvoie « ok » ou une clé de outlook.REFUS."""
+    if not logged_in():
+        return "session"
+    try:
+        if DEMO:
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(adresse).query))
+            if not DEMO_STATE.get("oauth") or q.get("state") != DEMO_STATE["oauth"]:
+                return "expire"
+            DEMO_STATE["oauth"] = None
+            if "error" in q:
+                return classer_refus(q["error"], q.get("error_description"))
+            DEMO_STATE["mail"] = True
+        else:
+            outlook.finish_auth(adresse)
+    except RefusOutlook as e:
+        return e.refus
+    except Exception as e:  # noqa: BLE001 — réseau coupé, disque plein… : la page le dit, le journal garde le détail
+        LOG.warning("[outlook] connexion impossible : %s", e)
+        return "echec"
+    cache.clear("mail")
+    return "ok"
 
 
 def api_mail_finish(payload):
@@ -635,7 +667,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "Outlook n'est pas connecté.", "code": "mail_not_connected"}, 401)
         if not isinstance(e, SourceError):
             LOG.error("Erreur inattendue dans %s", urllib.parse.urlsplit(self.path).path, exc_info=e)
-            msg = f"Erreur inattendue : {e}"
+            msg = f"Erreur inattendue. Actualise la page ; si ça continue, quitte puis relance Amphi Buddy. (détail : {e})"
         self._json({"error": msg}, getattr(e, "status", 502))
 
     def do_GET(self):
@@ -648,6 +680,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(appli.ping())
         if url.path == CALENDAR_PATH:   # lu par un agenda, sans session : la clé suffit
             return self._calendar(q)
+        if url.path == "/" and "state" in q and ("code" in q or "error" in q):   # retour de Microsoft
+            return self._rediriger(f"/?outlook={retour_outlook(self.path)}#/mails")
+        if url.path == "/api/mail/retour":   # publique : textes fixes, lisibles même si la session a expiré
+            return self._json({"message": REFUS.get(q.get("code", [""])[0], REFUS["echec"])})
         depot_get = re.fullmatch(r"/api/assignments/(\d+)/depot", url.path)
         if (url.path in ROUTES or depot_get or url.path in ("/api/file", "/api/notes/pdf")) and not logged_in():
             return self._json({"error": "Connecte-toi d'abord.", "code": "login_required"}, 401)
@@ -791,6 +827,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(result)
         except Exception as e:  # noqa: BLE001
             return self._error(e)
+
+    def _rediriger(self, adresse):
+        self.send_response(303)
+        self.send_header("Location", adresse)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _calendar(self, q):
         if not calendar_key_ok(q.get("k", [""])[0]):

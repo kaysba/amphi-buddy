@@ -2,7 +2,7 @@
 import { $, esc } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { ago, fDate, hm } from "../core/dates.js";
-import { store, toast } from "../core/api.js";
+import { MUET, saveSettings, store, toast } from "../core/api.js";
 import { state } from "../core/state.js";
 import { openModal, closeModal } from "../core/modal.js";
 
@@ -42,32 +42,60 @@ export function installMailClicks() {
   });
 }
 
-export function mailConnect({ bare = false } = {}) {
-  return `<div class="${bare ? "connect bare" : "panel connect"}">
-    ${bare ? "" : "<h2>Connecter ta boîte Outlook</h2>"}
-    <p>Microsoft demande une connexion unique. Elle se renouvelle ensuite toute seule.</p>
-    <ol>
+// À la main : la seule méthode avec une application Microsoft personnelle (config.py), et le secours sinon.
+const collage = (classeBouton) => `<ol>
       <li>Clique sur <b>Ouvrir la connexion Microsoft</b> et connecte-toi dans le nouvel onglet.</li>
       <li>À la fin, cet onglet affiche <b>« La connexion a échoué »</b> (adresse <code>localhost</code>). C'est normal : la connexion a réussi.</li>
       <li>Dans cet onglet, clique dans la barre d'adresse, fais <b>Ctrl+A</b> puis <b>Ctrl+C</b>. Reviens ici et colle avec <b>Ctrl+V</b> dans le champ ci-dessous.</li>
     </ol>
-    <form id="mail-form">
-      <button class="btn primary" type="button" id="mail-login">Ouvrir la connexion Microsoft</button>
+    <form class="mail-collage">
+      <button class="btn${classeBouton}" type="button" data-mail-collage>Ouvrir la connexion Microsoft</button>
       <input name="url" placeholder="Colle ici l'adresse copiée (https://localhost/?code=…)" aria-label="Adresse copiée" autocomplete="off" spellcheck="false" inputmode="url">
       <button class="btn" type="submit">Valider</button>
-    </form></div>`;
+    </form>`;
+
+export function mailConnect({ bare = false, avecAdresse = false } = {}) {
+  const me = state.me || {}, c = me.mailConnexion || {}, s = me.settings || {};
+  return `<div class="${bare ? "connect bare" : "panel connect"}">
+    ${bare ? "" : "<h2>Connecter ta boîte Outlook</h2>"}
+    <p>Microsoft demande une connexion unique. Elle se renouvelle ensuite toute seule.</p>
+    ${c.thunderbird ? "<p>Microsoft peut afficher le nom <b>Thunderbird</b> : Amphi Buddy emprunte l'identifiant de cette messagerie pour lire tes mails.</p>" : ""}
+    ${avecAdresse ? `<label class="field">Ton adresse mail de l'université<input class="inp" name="adresse" type="email" autocomplete="email" spellcheck="false" value="${esc(s.mail || s.mailSuggestion || "")}"></label>` : ""}
+    <p class="check bad mail-err" role="alert">${esc(state.mailRetour || "")}</p>
+    ${c.direct ? `<button class="btn primary" type="button" id="mail-login">Ouvrir la connexion Microsoft</button>
+    <p class="mail-apres">Après la connexion, tu reviens ici tout seul.</p>
+    <details class="mail-secours"><summary>Ça n'a pas marché ?</summary>${collage("")}</details>` : collage(" primary")}
+  </div>`;
 }
 
 export function bindMailConnect(root, after, before) {
-  const login = $("#mail-login", root);
-  if (!login) return;
-  const form = $("#mail-form", root);
-  const input = form.url;
-  login.addEventListener("click", async () => {
-    if (before && (await before()) === false) return;
-    const r = await fetch("/api/mail/auth-url").then((x) => x.json());
-    if (r.error) return toast(r.error);
-    window.open(r.url, "_blank", "noopener");
+  const box = $(".connect", root);
+  if (!box) return;
+  const err = $(".mail-err", box), form = $(".mail-collage", box), input = form.url;
+  const dire = (message) => { state.mailRetour = ""; err.textContent = message; };   // reste affiché, pas de message fugace
+  // Adresse modifiable sur la page Mails : une adresse mal devinée empêcherait la lecture des mails.
+  const enregistrer = async () => {
+    const champ = $("[name=adresse]", box);
+    const v = champ ? champ.value.trim() : "";
+    if (!v || v === (state.me.settings || {}).mail) return true;
+    try { await saveSettings({ MAIL_ADRESSE: v }, null); return true; } catch (e) { dire(e.message); champ.focus(); return false; }
+  };
+  const demander = async (secours) => {
+    if (!(await enregistrer()) || (before && (await before()) === false)) return "";
+    try {
+      const r = await fetch(`/api/mail/auth-url${secours ? "?collage=1" : ""}`).then((x) => x.json());
+      dire(r.error || "");
+      return r.url || "";
+    } catch { dire(MUET); return ""; }
+  };
+  $("#mail-login", box)?.addEventListener("click", async () => {
+    const url = await demander(false);
+    if (url) location.assign(url);            // Microsoft renvoie ensuite vers l'appli
+  });
+  $("[data-mail-collage]", form).addEventListener("click", async () => {
+    const url = await demander(true);
+    if (!url) return;
+    window.open(url, "_blank", "noopener");
     input.focus();
   });
   let busy = false;
@@ -78,11 +106,12 @@ export function bindMailConnect(root, after, before) {
     try {
       const r = await fetch("/api/mail/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
       const data = await r.json();
-      if (data.error) return toast(data.error);
+      if (data.error) { dire(data.error); return; }
+      dire("");
       toast("Outlook connecté");
       delete store["/api/mails"];
       after();
-    } finally { busy = false; }
+    } catch { dire(MUET); } finally { busy = false; }
   };
   form.addEventListener("submit", (ev) => { ev.preventDefault(); submit(); });
   input.addEventListener("paste", () => setTimeout(() => { if (/[?&]code=/.test(input.value)) submit(); }, 0));

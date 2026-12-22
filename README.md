@@ -95,32 +95,26 @@ Une fenêtre noire s'ouvre : **laisse-la ouverte** tant que tu utilises le dashb
 
 ### 4. Suivre l'assistant
 
-Au premier lancement, un assistant en quatre étapes s'affiche. Seule la connexion (étape 2) est obligatoire.
+Au premier lancement, un assistant en deux étapes s'affiche : ton compte, puis ton emploi du temps. Seule la connexion est obligatoire.
 
-**Étape 1 : ton établissement.** Choisis ton université, puis ta composante (IUT, faculté…) dans deux listes : le dashboard règle tout seul Moodle, l'emploi du temps, les notes et les mails. Pour l'instant il n'y a que l'IUT Nice Côte d'Azur, déjà sélectionné ; d'autres composantes arriveront plus tard. Ton choix n'est enregistré que quand ta connexion réussit.
+**Étape 1 : ton compte.** Ton identifiant et ton mot de passe de l'établissement (UniCA, pour l'instant). Ton prénom et ton adresse mail sont lus dans ton profil Moodle : rien d'autre à remplir. **Se souvenir de moi** est déjà coché : décoche-le sur un ordinateur partagé.
 
-![Étape 1 de l'assistant : choix de l'établissement](docs/captures/etablissements/etablissement-1280-clair.png)
+![Étape 1 de l'assistant : identifiant et mot de passe](docs/captures/assistant-1-compte.png)
 
-**Étape 2 : ton compte.** Ton identifiant et ton mot de passe de l'établissement (UniCA, pour l'instant). Ton prénom et ton adresse mail sont lus dans ton profil Moodle : rien d'autre à remplir.
-
-![Étape 2 de l'assistant : identifiant et mot de passe](docs/captures/assistant-1-compte.png)
-
-**Étape 3 : ton emploi du temps.** Clique sur **Ouvrir ADE**, puis :
+**Étape 2 : ton emploi du temps.** Clique sur **Ouvrir ADE**, puis :
 
 1. Affiche ton emploi du temps dans ADE.
 2. Clique sur l'icône **Exporter l'agenda** (un calendrier avec une flèche).
 3. Choisis une période quelconque, puis **Générer URL**.
-4. Copie l'adresse obtenue (elle contient `anonymous_cal.jsp`) et colle-la dans l'assistant.
+4. Copie l'adresse obtenue (elle contient `anonymous_cal.jsp`), reviens sur Amphi Buddy et fais **Ctrl+V** (⌘V sur Mac), n'importe où sur la page.
 
-Le dashboard vérifie le lien tout de suite et affiche le nombre de cours trouvés cette semaine. Le lien `direct/index.jsp` de la barre d'adresse d'ADE ne marche pas : il sert à consulter, pas à exporter. Tu peux aussi passer cette étape et ajouter le lien plus tard dans **Réglages**.
+Le dashboard vérifie le lien tout de suite et affiche le nombre de cours trouvés cette semaine. Le lien `direct/index.jsp` de la barre d'adresse d'ADE ne marche pas : il sert à consulter, pas à exporter. Tu peux aussi passer cette étape : l'accueil propose ensuite **Ajouter mon lien ADE**.
 
-![Étape 3 de l'assistant : lien ADE vérifié, 15 cours trouvés cette semaine](docs/captures/assistant-2-emploi-du-temps.png)
+![Étape 2 de l'assistant : lien ADE vérifié, cours trouvés cette semaine](docs/captures/assistant-2-emploi-du-temps.png)
 
-**Étape 4 : tes mails (facultatif).** Vérifie ton adresse, puis connecte Outlook (voir [Mails Outlook](#mails-outlook) plus bas). Tu peux passer : la page **Mails** te le reproposera.
+C'est fini : clique sur **Terminer**, l'accueil s'ouvre. Les mails se connectent quand tu veux depuis la page **Mails** (voir [Mails Outlook](#mails-outlook)). Les fois suivantes, double-clique simplement sur le lanceur.
 
-![Étape 4 de l'assistant : adresse mail et connexion Outlook](docs/captures/assistant-3-mails.png)
-
-C'est fini : l'accueil s'ouvre. Les fois suivantes, double-clique simplement sur le lanceur.
+Quand plusieurs établissements seront proposés, l'assistant commencera par une étape de plus pour choisir ton université et ta composante. Pour l'instant il n'y a que l'IUT Nice Côte d'Azur : l'étape est passée toute seule.
 
 > Pour essayer sans compte : `python3 dashboard.py --demo` (Windows : `py dashboard.py --demo`) affiche le dashboard avec des données fictives, et `--demo --setup` montre l'assistant.
 
@@ -143,7 +137,7 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans
 ### Connexion et « Se souvenir de moi »
 
 - **Sans « Se souvenir de moi »** : la session reste en mémoire et s'efface à l'arrêt. Au prochain lancement, il faudra te reconnecter.
-- **Avec « Se souvenir de moi »** : une session Moodle et Outlook est gardée dans [ton dossier de données](#où-sont-mes-données-) pour ne pas te reconnecter. **Ton mot de passe n'est jamais enregistré**, seulement des jetons d'accès.
+- **Avec « Se souvenir de moi »** (coché par défaut) : une session Moodle et Outlook est gardée dans [ton dossier de données](#où-sont-mes-données-) pour ne pas te reconnecter. **Ton mot de passe n'est jamais enregistré**, seulement des jetons d'accès.
 - **Se déconnecter** efface la session et les jetons, mais **garde tes réglages** (lien ADE, couleurs…) : tu les retrouves à la connexion suivante.
 
 À la connexion, le dashboard passe par le CAS de l'université, récupère un **jeton Moodle** (le même que l'app mobile Moodle), puis n'utilise plus que ce jeton.
@@ -152,11 +146,14 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans
 
 Ta messagerie `@etu.unice.fr` est sur Microsoft 365, qui **refuse le mot de passe** pour lire les mails depuis un programme. La connexion se fait donc une seule fois :
 
-1. Étape 3 de l'assistant, page **Mails** ou **Réglages → Mails** → **Ouvrir la connexion Microsoft**, connecte-toi dans le nouvel onglet.
-2. À la fin, l'onglet affiche « La connexion a échoué » (adresse `https://localhost/?code=…`). C'est normal : la connexion a réussi.
-3. Dans cet onglet : barre d'adresse, **Ctrl+A**, **Ctrl+C**. Reviens sur le dashboard et colle (**Ctrl+V**) : la validation est automatique.
+1. Page **Mails** : vérifie ton adresse, puis clique sur **Ouvrir la connexion Microsoft** (aussi dans **Réglages → Mails**).
+2. Connecte-toi. Microsoft te renvoie sur Amphi Buddy et tes mails s'affichent.
 
-Le jeton se renouvelle ensuite tout seul (environ 90 jours sans utilisation avant expiration). Microsoft n'autorise pas de retour automatique vers le dashboard pour cette application, d'où le collage.
+Pendant la connexion, Microsoft peut afficher le nom **Thunderbird** : Amphi Buddy n'a pas d'identifiant à lui et emprunte celui de cette messagerie.
+
+Si le retour automatique ne marche pas, ouvre **Ça n'a pas marché ?** sous le bouton. La connexion s'ouvre alors dans un nouvel onglet qui finit sur « La connexion a échoué » (adresse `https://localhost/?code=…`). C'est normal : copie cette adresse (barre d'adresse, **Ctrl+A**, **Ctrl+C**), reviens sur Amphi Buddy et colle-la dans le champ (**Ctrl+V**), la validation est automatique. Avec ta propre application Microsoft (`MS_CLIENT_ID` dans `config.py`), seule cette méthode est proposée.
+
+Le jeton se renouvelle ensuite tout seul (environ 90 jours sans utilisation avant expiration).
 
 ### Notes (Passerelle ScoDoc)
 
@@ -181,7 +178,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 ## Ce que fait chaque page
 
-- **Aujourd'hui** : cours en cours ou à venir, frise de la journée, devoirs les plus urgents, derniers mails.
+- **Aujourd'hui** : cours en cours ou à venir, frise de la journée, prochains devoirs à rendre (puis les retards qu'on peut encore déposer), derniers mails.
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
 - **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
@@ -208,7 +205,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | « Connexion UniCA refusée » | Vérifie identifiant et mot de passe. Avec la double authentification, utilise `MOODLE_TOKEN` (voir plus bas). |
 | « Ce lien sert à consulter ADE, pas à l'exporter » | Tu as collé l'adresse de la page ADE. Utilise **Exporter l'agenda** → **Générer URL**. |
 | « Ce lien ne renvoie pas d'emploi du temps » | Régénère le lien d'export dans ADE et colle-le dans **Réglages → Emploi du temps → Changer**. |
-| « Microsoft a refusé » / `AADSTS…` | L'université bloque peut-être l'application. Signale-le avec le code d'erreur. |
+| La connexion Outlook n'aboutit pas | Le message reste affiché sur la page **Mails** et dit quoi faire. S'il parle d'un administrateur, ton université bloque cet accès : utilise Outlook dans ton navigateur. |
 | Le tri CM/TD/TP se trompe | Il se base sur les noms (« TD3 », « TP », « Annales »…). Les règles sont dans `sources/moodle.py` (`CAT_RULES`). |
 | « Le port 8765 est utilisé par un autre programme » | Amphi Buddy affiche ce message dans une page du navigateur. Ferme l'autre programme, ou change de port : `--port 8800` au lancement, ou `PORT = 8800` dans `config.py`. (Si c'est Amphi Buddy lui-même qui tourne déjà, il rouvre simplement sa page.) |
 | Rien ne s'affiche au double-clic de l'application | Regarde `amphi-buddy.log` dans [ton dossier de données](#où-sont-mes-données-) et signale l'erreur. Une page d'erreur doit s'ouvrir dans le navigateur ; sinon, vérifie que l'antivirus ne l'a pas mise en quarantaine. |
@@ -264,7 +261,7 @@ L'identifiant d'une composante est `<université>-<fichier>` : `unica/iut.json` 
 | composante | `id`, `universite`, `nom` | identifiant, dossier de l'université, nom affiché dans la liste et sous « Amphi Buddy » en haut de la barre latérale |
 | composante | `services` (facultatif) | ce qu'elle ajoute (par exemple `notes` pour un IUT), remplace ou retire avec `null` (une faculté sans passerelle de notes : `"notes": null`) |
 
-Un service absent n'existe pas pour la composante. Chaque `type` doit être connu de `sources/etablissements.py` ; un nouveau type de service demande d'écrire son connecteur et de l'ajouter à `TYPES`. Les URL sont en `https://`. Le test `tests/test_etablissements.py` vérifie tous les profils (champs obligatoires, URL, identifiants, nommage des fichiers, héritage). L'assistant propose ensuite la composante dans sa première étape.
+Un service absent n'existe pas pour la composante. Chaque `type` doit être connu de `sources/etablissements.py` ; un nouveau type de service demande d'écrire son connecteur et de l'ajouter à `TYPES`. Les URL sont en `https://`. Le test `tests/test_etablissements.py` vérifie tous les profils (champs obligatoires, URL, identifiants, nommage des fichiers, héritage). Dès qu'il y a au moins deux composantes, l'assistant commence par une étape de choix.
 
 #### Jeton Moodle manuel (si la connexion automatique échoue)
 
