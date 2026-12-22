@@ -1,6 +1,6 @@
 """Détection des DS dans l'emploi du temps : même règle que le carré « DS à venir » de l'accueil.
 
-DS_RE doit rester identique à celle de web/js/components/ds.js (tests/test_calendar.py compare les deux).
+DS_RE doit rester identique à celle de web/js/core/ds.js (tests/test_calendar.py compare les deux).
 """
 import datetime as dt
 import re

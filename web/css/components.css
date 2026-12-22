@@ -109,7 +109,9 @@ a.due-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ds-when { font-size: var(--fs-sm); white-space: nowrap; }
 .due.ds.late .ds-when { color: var(--red); }
 .due.ds.soon .ds-when { color: var(--orange-ink); }
-.due-act .ds-annales { min-height: 24px; padding-block: 0; font-weight: 400; }
+.ds-liens { display: flex; gap: var(--s1); }
+.due-act .ds-liens .btn { min-height: 24px; padding-block: 0; }
+.due-act .ds-annales { font-weight: 400; }
 .due-group { margin-bottom: var(--s8); }
 .due-group .due + .due { border-top: 1px solid var(--line); }
 #dues, .mails-page, .mails-count { max-width: var(--content); }
@@ -227,6 +229,7 @@ button.slot:hover .ti { color: var(--blue); }
 .bulle-infos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s4); margin: 0 0 var(--s4); font-size: var(--fs-sm); }
 .bulle-infos dt { color: var(--muted); }
 .bulle-infos dd { margin: 0; overflow-wrap: anywhere; }
+.bulle-ds { margin: 0 0 var(--s3); }
 .bulle-cours { padding-top: var(--s3); border-top: 1px solid var(--line); }
 .bulle-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .bulle-liens { display: flex; flex-wrap: wrap; gap: var(--s2); }

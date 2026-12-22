@@ -152,7 +152,7 @@ class FormatTest(unittest.TestCase):
 
 class RegleDSTest(unittest.TestCase):
     def test_meme_regle_que_le_js(self):
-        with open(os.path.join(ROOT, "web", "js", "components", "ds.js"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "web", "js", "core", "ds.js"), encoding="utf-8") as f:
             m = re.search(r"export const DS_RE = /(.+)/(\w*);", f.read())
         self.assertIsNotNone(m)
         self.assertEqual(m.group(1), ds.DS_RE.pattern)
