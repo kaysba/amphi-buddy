@@ -1,12 +1,19 @@
 name: Tests
 
-# À chaque push et à chaque pull request : toute la suite, sous Linux, Windows et macOS.
+# À chaque push sur une branche et à chaque pull request : toute la suite, sous Linux, Windows et macOS.
+# Pas sur les tags : publier.yml lance déjà les tests avant de construire.
 on:
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:
   contents: read
+
+# Un nouveau push rend l'exécution précédente de la même branche inutile : elle est annulée.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
