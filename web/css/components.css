@@ -138,6 +138,8 @@ a.due-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .empty { padding: var(--s4) 0; color: var(--muted); }
 .err { padding: var(--s4); border: 1px solid var(--err-line); border-radius: var(--r-sm); background: var(--err-bg); color: var(--err-ink); font-size: var(--fs-sm); }
 .err b { display: block; color: var(--red); margin-bottom: var(--s1); }
+.err p { margin: var(--s3) 0 0; }
+.panne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin: var(--s2) 0 var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--orange-tint); color: var(--orange-ink); font-size: var(--fs-sm); }
 .skel { height: 16px; margin: var(--s4) 0; border-radius: var(--r-sm); background: var(--line-2); }
 .demo-banner { font-size: var(--fs-sm); }
 

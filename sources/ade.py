@@ -4,10 +4,11 @@ import re
 import urllib.error
 import urllib.parse
 
-from .common import SourceError, http_get
+from .common import ServiceIndisponible, SourceError, http_get, raison_reseau, statut_en_panne
 from .settings import opt
 
 NOT_SET = "ADE_NOT_SET"
+DELAI = 30            # ADE est lent à produire un export long
 MSG_CONSULTATION = "Ce lien sert à consulter ADE, pas à l'exporter. Utilise « Exporter l'agenda »."
 MSG_PAS_EDT = ("Ce lien ne renvoie pas d'emploi du temps. Dans ADE, reprends « Exporter l'agenda » puis « Générer URL », "
                "et copie la nouvelle adresse.")
@@ -29,8 +30,10 @@ class ADE:
         if not url:
             raise SourceError(NOT_SET)
         raw = _download(_with_dates(url, start, end))
-        if "BEGIN:VCALENDAR" not in raw:
+        if raw is None:
             raise SourceError("Le lien ADE ne renvoie plus d'emploi du temps. Change-le dans Réglages.")
+        if "BEGIN:VCALENDAR" not in raw:
+            raise ServiceIndisponible("ADE", "page inattendue", "Si ça dure, vérifie ton lien dans Réglages.")
         events = []
         for ev in parse_ics(raw):
             if not ev.get("start"):
@@ -51,19 +54,21 @@ class ADE:
         lundi = today - dt.timedelta(days=today.weekday())
         dimanche = lundi + dt.timedelta(days=6)
         raw = _download(_with_dates(url, lundi, dimanche))
-        if "BEGIN:VCALENDAR" not in raw:
+        if raw is None or "BEGIN:VCALENDAR" not in raw:
             raise SourceError(MSG_PAS_EDT)
         return sum(1 for ev in parse_ics(raw) if ev.get("start") and lundi <= ev["start"].date() <= dimanche)
 
 
 def _download(url):
+    """Texte renvoyé par ADE, ou None s'il refuse le lien (4xx). Panne (5xx, délai, coupure) : ServiceIndisponible."""
     try:
-        return http_get(url, timeout=30).decode("utf-8", errors="replace")
-    except urllib.error.HTTPError:
-        return ""   # page d'erreur d'ADE : l'appelant dit « pas d'emploi du temps »
-    except Exception as e:
-        # Le message ne reprend jamais l'adresse : elle contient un jeton personnel.
-        raise SourceError(f"ADE injoignable : {getattr(e, 'reason', None) or type(e).__name__}")
+        return http_get(url, timeout=DELAI).decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        if statut_en_panne(e.code):
+            raise ServiceIndisponible("ADE", f"erreur {e.code}")
+        return None
+    except Exception as e:  # noqa: BLE001 — le message ne reprend jamais l'adresse : elle contient un jeton personnel
+        raise ServiceIndisponible("ADE", raison_reseau(e))
 
 
 def _with_dates(url, start, end):

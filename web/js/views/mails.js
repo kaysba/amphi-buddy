@@ -5,6 +5,7 @@ import { icon } from "../core/icons.js";
 import { emit } from "../core/events.js";
 import { state } from "../core/state.js";
 import { bindMailConnect, mailConnect, mailRow } from "../components/mail.js";
+import { bandeau } from "../components/panne.js";
 
 export async function viewMails() {
   main.innerHTML = `<header class="head"><div><h1>Mails</h1><p>${esc(state.me.mail)}</p></div><div class="toolbar" id="mail-tools"></div></header><div id="mails">${skel(8)}</div>`;
@@ -13,6 +14,7 @@ export async function viewMails() {
     const m = await mailsData();
     if (!holder.isConnected) return;
     state.webmail = m.webmail;
+    holder.insertAdjacentHTML("beforebegin", bandeau("mail", m.panne));
     $("#mail-tools").innerHTML = `<a class="btn" href="${esc(m.webmail)}" target="_blank" rel="noopener">${icon("external")}Ouvrir Outlook</a>
       <button class="btn ghost" type="button" id="mail-out">Déconnecter</button>`;
     $("#mail-out").addEventListener("click", async () => {

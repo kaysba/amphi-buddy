@@ -7,6 +7,7 @@ import { state } from "../core/state.js";
 import { renderDS } from "../components/ds.js";
 import { dueRow } from "../components/due.js";
 import { mailRow } from "../components/mail.js";
+import { bandeau } from "../components/panne.js";
 import { slots, strip } from "../components/strip.js";
 import { renderNotesCard } from "../features/notes/card.js";
 
@@ -48,14 +49,15 @@ export async function viewHome() {
     const end = todays.length ? todays[todays.length - 1].e : null;
     day.innerHTML = `<div class="day-top"><h2>Ta journée</h2><span>${todays.length
       ? `${todays.length} créneau${todays.length > 1 ? "x" : ""}, fin à ${hm(end)}` : ""}</span></div>
-      ${todays.length ? strip(todays, today) + `<div class="day-list">${slots(todays)}</div>`
+      ${bandeau("ade", evs.panne)}${todays.length ? strip(todays, today) + `<div class="day-list">${slots(todays)}</div>`
         : `<div class="day-empty">Pas de cours aujourd'hui.${next ? ` Prochain : ${esc(next.title)}, ${relDay(next.s)} à ${hm(next.s)}.` : ""}</div>`}`;
   }).catch((e) => { const b = here("#day"); if (b) b.innerHTML = errorBox(e, "Emploi du temps"); });
 
   planning(today, addDays(today, 60)).then(renderDS).catch((e) => {
     const b = here("#home-ds");
     if (!b) return;
-    if (e.code === "ade_not_set") b.hidden = true;   // « Ta journée » le dit déjà : une fois suffit
+    // Lien absent ou ADE en panne : « Ta journée » le dit déjà, une fois suffit.
+    if (e.code === "ade_not_set" || e.code === "service_indisponible") b.hidden = true;
     else b.innerHTML = errorBox(e, "Emploi du temps");
   });
 
@@ -63,7 +65,7 @@ export async function viewHome() {
     if (!here("#home-due")) return;
     const { visibles, retardsCaches: n } = pourAccueil(list, Date.now() / 1000);
     const autres = visibles.length ? `Et ${n} autre${n > 1 ? "s" : ""} devoir${n > 1 ? "s" : ""}` : `${n} devoir${n > 1 ? "s" : ""}`;
-    $("#home-due").innerHTML = (visibles.length ? `<div class="due-list">${visibles.map(dueRow).join("")}</div>`
+    $("#home-due").innerHTML = bandeau("moodle", list.panne) + (visibles.length ? `<div class="due-list">${visibles.map(dueRow).join("")}</div>`
       : '<div class="empty">Rien à rendre pour le moment.</div>')
       + (n ? `<p class="due-more"><a class="linkish" href="#/devoirs">${autres} en retard</a></p>` : "");
   }).catch((e) => { const b = here("#home-due"); if (b) b.innerHTML = errorBox(e, "Moodle"); });
@@ -71,8 +73,9 @@ export async function viewHome() {
   mailsData().then((m) => {
     state.webmail = m.webmail;
     if (!here("#home-mail")) return;
-    $("#home-mail").innerHTML = m.messages.length ? `<div class="mail-list">${m.messages.slice(0, 6).map(mailRow).join("")}</div>`
-      : '<div class="empty">Boîte de réception vide.</div>';
+    $("#home-mail").innerHTML = bandeau("mail", m.panne) + (m.messages.length
+      ? `<div class="mail-list">${m.messages.slice(0, 6).map(mailRow).join("")}</div>`
+      : '<div class="empty">Boîte de réception vide.</div>');
   }).catch((e) => {
     const box = here("#home-mail");
     if (!box) return;

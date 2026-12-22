@@ -4,6 +4,7 @@ import { fDate, iso } from "../core/dates.js";
 import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { rankPill } from "../components/rank.js";
+import { bandeau } from "../components/panne.js";
 import { ueStyle } from "../core/subjects.js";
 import { bindNotesLogin, markSeen, newEvals, notesData, notesLoginForm } from "../features/notes/data.js";
 import { fmt, fmtInt, gradeCls } from "../features/notes/format.js";
@@ -223,7 +224,12 @@ export async function viewNotes() {
     d = await notesData();
     if (!body.isConnected) return;   // on a quitté la page pendant le chargement
     if (notesUi.sem && !d.semestres.find((s) => s.id === notesUi.sem && !s.actuel)) notesUi.sem = null;
-    if (notesUi.sem) d = await notesData(notesUi.sem);
+    if (notesUi.sem) d = await notesData(notesUi.sem).catch((e) => {
+      if (e.code !== "service_indisponible") throw e;
+      toast(e.message);             // ce semestre n'a jamais été chargé : on reste sur le semestre en cours
+      notesUi.sem = null;
+      return d;
+    });
     if (!body.isConnected) return;
   } catch (e) {
     if (!body.isConnected) return;
@@ -258,12 +264,13 @@ export async function viewNotes() {
     notesUi.sem = sel && !sel.actuel ? sel.id : null;
     viewNotes();
   });
-  if (!r.publie) { body.innerHTML = `<div class="empty">${esc(r.message)}</div>`; return; }
+  const alerte = bandeau("notes", d.panne);
+  if (!r.publie) { body.innerHTML = `${alerte}<div class="empty">${esc(r.message)}</div>`; return; }
   const current = (d.semestres.find((x) => x.id === cur) || {}).actuel;   // seul le semestre en cours a des « nouvelles » notes
   const fresh = current ? newEvals(r) : new Set();
   const draw = () => {
     document.querySelectorAll("#n-tools .seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === notesUi.view)));
-    body.innerHTML = (simUi.on ? simBar(r) : "") + notesSummary(r) + (notesUi.view === "ue" ? notesByUe(r, fresh) : notesByModule(r, fresh));
+    body.innerHTML = alerte + (simUi.on ? simBar(r) : "") + notesSummary(r) + (notesUi.view === "ue" ? notesByUe(r, fresh) : notesByModule(r, fresh));
     if (simUi.on) bindSim(body, r, draw);
   };
   if (current) {

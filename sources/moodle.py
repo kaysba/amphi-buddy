@@ -6,8 +6,8 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from .common import (Session, SourceError, delete_secret, http_get, http_post_json,
-                     http_post_multipart, load_secret, save_secret)
+from .common import (ERREURS_RESEAU, Session, ServiceIndisponible, SourceError, delete_secret, http_get,
+                     http_post_json, http_post_multipart, load_secret, raison_reseau, save_secret, statut_en_panne)
 from .journal import LOG
 from .sso import cas_login
 from .settings import opt, refus_connexion
@@ -74,13 +74,18 @@ class Moodle:
                     r"authCAS|auth/cas|auth/shibboleth|auth/oauth2/login|auth/saml2|auth/oidc", l)), None)
 
         cas_login(s, self.base + "/login/index.php", self.login, self.password, on_site, follow_link=sso_link,
-                  refused=refus_connexion())
+                  refused=refus_connexion(), service="Moodle")
 
         # Vérification + jeton mobile
         passport = str(random.randint(10**6, 10**9))
         launch = (f"{self.base}/admin/tool/mobile/launch.php?service=moodle_mobile_app"
                   f"&passport={passport}&urlscheme=moodlemobile")
-        status, url, headers, body = s.request(launch, follow=False)
+        try:
+            status, url, headers, body = s.request(launch, follow=False)
+        except ERREURS_RESEAU as e:
+            raise ServiceIndisponible("Moodle", raison_reseau(e))
+        if statut_en_panne(status):
+            raise ServiceIndisponible("Moodle", f"erreur {status}")
         location = next((v for k, v in headers.items() if k.lower() == "location"), "")
         m = re.search(r"moodlemobile://token=([A-Za-z0-9+/=]+)", location + body.decode("utf-8", "replace"))
         if not m:
@@ -100,9 +105,11 @@ class Moodle:
     def call(self, fn, _retry=True, **params):
         data = {"wstoken": self.token(), "wsfunction": fn, "moodlewsrestformat": "json"}
         data.update(_flatten(params))
-        resp = http_post_json(self.base + "/webservice/rest/server.php", data)
+        resp = http_post_json(self.base + "/webservice/rest/server.php", data, service="Moodle")
         if isinstance(resp, dict) and resp.get("exception"):
             code = resp.get("errorcode", "")
+            if code in ("sitemaintenance", "upgraderunning"):
+                raise ServiceIndisponible("Moodle", "maintenance")
             if code == "invalidtoken" and not self.manual_token:
                 # Le jeton est vraiment mort : on le jette. Réessayer n'a de sens que si un nouveau est possible.
                 self._token = None
@@ -155,6 +162,8 @@ class Moodle:
         def load(c):
             try:
                 sections = self.call("core_course_get_contents", courseid=c["id"])
+            except ServiceIndisponible:
+                raise                       # sinon des cours vides remplaceraient les derniers documents chargés
             except SourceError as e:
                 return {**c, "sections": [], "error": str(e)}
             return {**c, "sections": _shape_sections(sections, self.base)}
@@ -196,6 +205,8 @@ class Moodle:
             """Statut réel via mod_assign_get_submission_status."""
             try:
                 st = self.call("mod_assign_get_submission_status", assignid=item["id"])
+            except ServiceIndisponible:
+                raise
             except SourceError:
                 item["status"] = "inconnu"
                 item["graded"] = False
@@ -247,6 +258,8 @@ class Moodle:
                 after = resp.get("lastid") or (events[-1]["id"] if events else None)
                 if len(events) < EVENTS_PAGE or not after:
                     break
+        except ServiceIndisponible:
+            raise                           # panne passagère : le calendrier reste utilisé ensuite
         except SourceError as e:
             if str(e) == "SESSION_EXPIRED":
                 raise
@@ -337,7 +350,7 @@ class Moodle:
     def _download(self, fileurl):
         try:
             return http_get(self.file_url(fileurl), timeout=120)
-        except OSError as e:
+        except ERREURS_RESEAU as e:
             raise SourceError(f"Impossible de relire un fichier déjà déposé : ton dépôt n'a pas été modifié. Réessaie, "
                               f"ou choisis « Remplacer mon dépôt actuel ». (détail : {e})")
 

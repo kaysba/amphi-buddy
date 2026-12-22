@@ -3,6 +3,7 @@ import { $, esc } from "../../core/dom.js";
 import { errorBox } from "../../core/api.js";
 import { emit } from "../../core/events.js";
 import { rankPill } from "../../components/rank.js";
+import { bandeau } from "../../components/panne.js";
 import { ueStyle } from "../../core/subjects.js";
 import { fmt, gradeCls } from "./format.js";
 import { notesData, notesLoginForm, bindNotesLogin } from "./data.js";
@@ -11,7 +12,7 @@ const semNom = (d) => (d.semestres.find((s) => s.actuel) || {}).nom || "";
 
 function notesCard(d) {
   const r = d.releve;
-  const top = `<div class="nc-top"><h2>Notes</h2><span>${esc(semNom(d))}</span></div>`;
+  const top = `<div class="nc-top"><h2>Notes</h2><span>${esc(semNom(d))}</span></div>${bandeau("notes", d.panne)}`;
   if (!r.publie) return `${top}<p class="nc-msg">${esc(r.message)}</p>`;
   const s = r.semestre;
   const promo = r.options.promo;

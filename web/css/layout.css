@@ -41,7 +41,7 @@
 .sources li span { margin-left: auto; padding-left: var(--s1); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dot-idle); flex: none; }
 .dot.ok { background: var(--green); }
-.dot.err { background: var(--red); }
+.dot.ko { background: var(--red); }
 .dot.wait { background: var(--orange); }
 .refresh.spin .i { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

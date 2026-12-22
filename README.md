@@ -186,6 +186,8 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - **Mails** : 25 derniers mails de la boîte de réception.
 - **Réglages** : lien ADE, mails, couleurs, thème, cours masqués (voir plus haut).
 
+**Quand un service tombe** (Moodle, ADE, passerelle de notes ou Outlook), la barre latérale le marque « indisponible » et les autres continuent de marcher. La page garde ce qu'elle avait déjà chargé, avec « Service indisponible, données de 14h32 » et un bouton **Réessayer**. Ces données restent en mémoire : elles disparaissent quand tu te déconnectes ou quittes Amphi Buddy. Une panne ne ferme pas ta session. Le mot de passe des notes n'est redemandé que si tu as relancé Amphi Buddy.
+
 ## Sécurité
 
 - Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes qui ne viennent pas de `localhost`.
@@ -202,6 +204,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 |---|---|
 | Rien ne se passe au double-clic (Windows) | Installe Python depuis python.org en cochant « Add python.exe to PATH », puis relance `lancer.bat`. |
 | « lancer.command ne peut pas être ouvert » (macOS) | Clic droit sur le fichier → **Ouvrir** → **Ouvrir**. |
+| « … est indisponible (erreur 503, délai dépassé…) » | Le service de l'université (ou de Microsoft) ne répond pas. Attends puis clique sur **Réessayer** : inutile de te reconnecter. |
 | « Connexion UniCA refusée » | Vérifie identifiant et mot de passe. Avec la double authentification, utilise `MOODLE_TOKEN` (voir plus bas). |
 | « Ce lien sert à consulter ADE, pas à l'exporter » | Tu as collé l'adresse de la page ADE. Utilise **Exporter l'agenda** → **Générer URL**. |
 | « Ce lien ne renvoie pas d'emploi du temps » | Régénère le lien d'export dans ADE et colle-le dans **Réglages → Emploi du temps → Changer**. |
@@ -222,6 +225,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 |---|---|
 | `--demo` | Données fictives, sans compte. Rien n'est écrit sur le disque. |
 | `--demo --setup` | L'assistant de premier lancement, en démo (le lien ADE fictif est accepté). |
+| `--demo --panne notes` | Simule un service en panne : `notes`, `moodle`, `ade` ou `mail`. `notes:20` : la panne commence après 20 s (le temps de charger les données) ; `notes:20-60` : le service revient à 60 s. |
 | `--no-browser` | N'ouvre pas le navigateur. |
 | `--port 8800` | Port pour ce lancement seulement. |
 | `--verbose` | Journal détaillé : chaque requête (sans clés ni jetons) dans la console et dans `amphi-buddy.log`. |
