@@ -1,13 +1,19 @@
 """Moodle : connexion via le CAS de l'université, puis API web services."""
 import base64
 import html
+import json
 import random
 import re
+import string
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from .common import (ERREURS_RESEAU, Session, ServiceIndisponible, SourceError, delete_secret, http_get,
-                     http_post_json, http_post_multipart, load_secret, raison_reseau, save_secret, statut_en_panne)
+from .common import (CERTIFICAT, DELAI, ERREURS_RESEAU, UA, DocumentManquant, Session, ServiceIndisponible, SourceError,
+                     certificat_refuse, delete_secret,
+                     http_get, http_post_json, http_post_multipart, load_secret, raison_reseau, save_secret, statut_en_panne)
 from .journal import LOG
 from .sso import cas_login
 from .settings import opt, refus_connexion
@@ -380,7 +386,7 @@ class Moodle:
             return http_get(self.file_url(fileurl), timeout=120)
         except ERREURS_RESEAU as e:
             raise SourceError(f"Impossible de relire un fichier déjà déposé : ton dépôt n'a pas été modifié. Réessaie, "
-                              f"ou choisis « Remplacer mon dépôt actuel ». (détail : {e})")
+                              f"ou choisis « Remplacer mon dépôt actuel ». (détail : {CERTIFICAT if certificat_refuse(e) else e})")
 
     def save_draft(self, assign_id, fichiers, garder_existants=True, upload_max=None, state=None):
         """fichiers : [(nom, octets)]. Remplace le brouillon Moodle : si garder_existants, les fichiers
@@ -422,10 +428,66 @@ class Moodle:
 
     def file_url(self, fileurl):
         """URL de téléchargement authentifiée, uniquement pour ce Moodle."""
-        if not fileurl.startswith(self.base):
+        if not fileurl.startswith(self.base + "/"):     # « / » : sinon https://moodle.fr.autre-site.com recevrait le jeton
             raise SourceError("Fichier hors Moodle refusé.")
         sep = "&" if "?" in fileurl else "?"
         return f"{fileurl}{sep}token={self.token()}"
+
+    def lire_fichier(self, fileurl):
+        """Les morceaux d'un document de cours, pour l'enregistrer. DocumentManquant : Moodle répond, mais pas ce document.
+        Aucun message ne reprend l'adresse, qui contient le jeton."""
+        base = self.base
+
+        def document(url):
+            return re.search(r"/pluginfile\.php(/|$)", urllib.parse.urlsplit(url).path)
+
+        if not fileurl.startswith(base + "/") or not document(fileurl):
+            raise DocumentManquant("ce n'est pas un fichier de ton Moodle")
+
+        class MemeMoodle(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                if not newurl.startswith(base + "/"):
+                    raise DocumentManquant("il est hébergé ailleurs que sur Moodle")
+                if not document(newurl):        # page de connexion ou d'inscription au cours
+                    raise DocumentManquant("Moodle te le refuse")
+                return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+        adresse = urllib.parse.quote(self.file_url(fileurl), safe=string.punctuation)      # espaces et accents ; ce qui est déjà codé reste
+        req = urllib.request.Request(adresse, headers={"User-Agent": UA})
+        recu = 0
+        try:
+            with urllib.request.build_opener(MemeMoodle).open(req, timeout=DELAI) as r:
+                attendu = r.headers.get("Content-Length")
+                while True:
+                    morceau = r.read(65536)
+                    if not morceau:
+                        break
+                    if not recu:
+                        self._refus_en_json(morceau)
+                    recu += len(morceau)
+                    yield morceau
+        except urllib.error.HTTPError as e:
+            if statut_en_panne(e.code):
+                raise ServiceIndisponible("Moodle", f"erreur {e.code}")
+            raise DocumentManquant("introuvable sur Moodle" if e.code == 404 else "Moodle te le refuse")
+        except ERREURS_RESEAU as e:
+            raise ServiceIndisponible("Moodle", raison_reseau(e))
+        if attendu and attendu.isdigit() and recu < int(attendu):
+            raise DocumentManquant("téléchargement incomplet, réessaie")
+
+    def _refus_en_json(self, debut):
+        """Moodle annonce un refus par une réponse 200 et un petit JSON : il ne doit pas finir dans « Annales.pdf »."""
+        if not debut.startswith(b"{"):
+            return
+        try:
+            refus = json.loads(debut)
+        except ValueError:
+            return
+        if "error" not in refus or "errorcode" not in refus:
+            return                                  # un vrai fichier .json du cours
+        if refus["errorcode"] == "invalidtoken":
+            self.call("core_webservice_get_site_info")      # jeton vraiment mort : lève l'erreur habituelle (session expirée)
+        raise DocumentManquant("Moodle te le refuse")
 
 
 # ── Règles de dépôt ──────────────────────────────────────────

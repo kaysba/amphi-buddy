@@ -1,0 +1,62 @@
+/* ── Réviser avec mon IA (fenêtre ouverte depuis la page d'un DS) ──
+   Les choix à gauche, la consigne à droite : tout se voit sans défiler sur ordinateur. Une colonne sur téléphone. */
+.modal.rev { width: min(980px, 100%); max-height: min(92vh, 800px); }
+.rev fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rev-corps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6) var(--s8); }
+.rev-col { min-width: 0; display: flex; flex-direction: column; gap: var(--s4); }
+.rev legend, .rev-label { padding: 0; margin-bottom: var(--s2); font-weight: 600; }
+.rev-label { margin-bottom: calc(-1 * var(--s2)); }
+.rev-petit { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+
+.rev-types { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.rev-types label { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); cursor: pointer; }
+.rev-types label:hover { background: var(--hover); }
+.rev-types label:has(input:checked) { border-color: var(--blue); background: var(--select); font-weight: 500; }
+.rev-types input { margin: 0; }
+.rev-notion { display: block; margin-top: var(--s3); font-size: var(--fs-sm); font-weight: 500; }
+.rev-notion .inp { margin-top: var(--s1); }
+
+.rev-docs { max-height: 312px; margin-top: var(--s2); padding: 0 var(--s3) var(--s2); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.rev:has(#rev-notion:not([hidden])) .rev-docs { max-height: 232px; }   /* la fenêtre garde sa taille quand « Quelle notion ? » apparaît */
+.rev-docs h3 { margin: var(--s3) 0 var(--s1); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.rev-doc, .rev-case { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s1) 0; font-size: var(--fs-sm); cursor: pointer; }
+.rev-doc input, .rev-case input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
+.rev-doc span, .rev-case span { min-width: 0; overflow-wrap: anywhere; }
+.rev-doc .rev-petit, .rev-case .rev-petit { display: block; font-size: var(--fs-xs); }
+.rev-doc.off { color: var(--muted); cursor: not-allowed; }
+
+#rev-consigne { flex: 1; min-height: 280px; resize: vertical; font-size: var(--fs-sm); line-height: 1.5; }
+.rev-modifiee { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.rev-erreur { margin: 0 var(--s6) var(--s4); }
+.rev .modal-foot { align-items: center; }
+.rev-avance { flex: 1; }
+
+/* Résultat */
+.rev-suite { margin: 0; font-size: var(--fs-lg); font-weight: 500; letter-spacing: -0.015em; }
+.rev-suite:focus { outline: none; }
+.rev-fichiers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+.rev-fichiers li { display: flex; gap: var(--s2); overflow-wrap: anywhere; }
+.rev-fichiers li span { min-width: 0; }
+.rev-fichiers .i { margin-top: 3px; color: var(--green); }
+.rev-etat { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.rev-etat code { overflow-wrap: anywhere; user-select: all; }
+#rev-docs .err + .rev-petit { margin-top: var(--s3); }
+.rev .err ul { margin: 0 0 var(--s1); padding-left: var(--s4); }
+.rev .err p:empty { display: none; }
+.rev-ias { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.rev-retour { margin-right: auto; }
+
+/* Bouton d'entrée, en haut du bloc « À réviser » */
+.ds-ia { margin: 0 0 var(--s4); }
+
+@media (max-width: 759px) {
+  .modal-back:has(.rev) { padding: 0; align-items: end; }
+  .modal.rev { width: 100%; max-height: 94vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .rev-corps { grid-template-columns: minmax(0, 1fr); }
+  .rev .modal-head, .rev .modal-form, .rev .modal-foot { padding-inline: var(--s4); }
+  .rev-erreur { margin-inline: var(--s4); }
+  .rev-docs { max-height: 264px; }
+  .rev-doc { min-height: 36px; }
+  .rev-avance:empty { display: none; }
+  .rev-avance { flex-basis: 100%; }
+}

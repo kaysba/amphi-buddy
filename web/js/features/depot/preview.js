@@ -1,7 +1,7 @@
 /* Dépôt : aperçu d'un fichier avant la remise (contenu d'un ZIP, ou ouverture dans un nouvel onglet). */
 import { $, esc } from "../../core/dom.js";
 import { icon } from "../../core/icons.js";
-import { toast } from "../../core/api.js";
+import { appel, toast } from "../../core/api.js";
 import { extOf, fmtSize, plural, flags } from "./checks.js";
 import { zipEntries } from "./zip.js";
 
@@ -11,7 +11,7 @@ const PREVIEW_MIME = { pdf: "application/pdf", png: "image/png", jpg: "image/jpe
 
 async function itemBlob(it) {
   if (it.file) return it.file;
-  const r = await fetch(`/api/file?u=${encodeURIComponent(it.url)}`);
+  const r = await appel(`/api/file?u=${encodeURIComponent(it.url)}`);
   if (!r.ok) throw new Error("Impossible de télécharger ce fichier depuis Moodle.");
   return r.blob();
 }

@@ -8,5 +8,6 @@ export function bandeau(source, panne) {
   if (!panne) return "";
   const d = new Date(panne.depuis * 1000);
   const quand = sameDay(d, new Date(Date.now())) ? `de ${hm(d)}` : `du ${fDayMonth.format(d)} à ${hm(d)}`;
-  return `<div class="panne" role="status" title="${esc(panne.message)}"><span>Service indisponible, données ${quand}</span>${boutonReessayer(source)}</div>`;
+  const quoi = panne.message?.includes("certificat de sécurité refusé") ? "Certificat de sécurité refusé" : "Service indisponible";
+  return `<div class="panne" role="status" title="${esc(panne.message)}"><span>${quoi}, données ${quand}</span>${boutonReessayer(source)}</div>`;
 }

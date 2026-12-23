@@ -42,7 +42,7 @@ Les applications Python empaquetées sont parfois prises à tort pour des virus,
 
 ### Où sont mes données ?
 
-Réglages, jetons de session et journal sont dans un dossier à toi, qui ne change pas quand tu mets à jour l'application :
+Réglages, jetons de session, journal et documents préparés pour réviser sont dans un dossier à toi, qui ne change pas quand tu mets à jour l'application :
 
 | Système | Dossier |
 |---|---|
@@ -50,7 +50,7 @@ Réglages, jetons de session et journal sont dans un dossier à toi, qui ne chan
 | macOS | `~/Library/Application Support/Amphi Buddy` |
 | Linux | `$XDG_DATA_HOME/amphi-buddy`, sinon `~/.local/share/amphi-buddy` |
 
-- **Mettre à jour** : télécharge la nouvelle version et remplace l'ancien dossier. Tes réglages sont conservés.
+- **Mettre à jour** : quitte Amphi Buddy (**Réglages → Quitter Amphi Buddy**), télécharge la nouvelle version et remplace l'ancien dossier. Tes réglages sont conservés.
 - **Journal** : `amphi-buddy.log` dans ce dossier (rotation automatique). Il ne contient jamais de mot de passe, de jeton ni de lien personnel. Joins-le si tu signales un problème.
 - **Tout effacer** : **Réglages → Tout effacer de cet ordinateur**.
 - **Désinstaller** : supprime le dossier de l'application, le raccourci, et le dossier de données ci-dessus.
@@ -130,7 +130,7 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans
 - **Couleurs des matières** : une couleur par matière, et **Couleurs par défaut**. La section repliée **Avancé** permet de modifier les motifs qui reconnaissent chaque matière.
 - **Affichage** : thème (système, clair, sombre) et cours Moodle à masquer (un mot par ligne).
 - **Avancé** : durées de cache et port (pris en compte au prochain lancement).
-- **Tout effacer de cet ordinateur** : supprime la session, les jetons et tous les réglages ; l'assistant revient.
+- **Tout effacer de cet ordinateur** : supprime la session, les jetons, les documents préparés pour réviser et tous les réglages ; l'assistant revient.
 
 ![Page Réglages](docs/captures/reglages.png)
 
@@ -181,10 +181,13 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 ## Ce que fait chaque page
 
 - **Aujourd'hui** : cours en cours ou à venir, frise de la journée, prochains devoirs à rendre (puis les retards qu'on peut encore déposer), derniers mails.
+- **Depuis ta dernière visite** : en haut d'Aujourd'hui, ce qui a changé depuis la dernière fois : salle, cours ajouté, annulé ou déplacé (14 prochains jours), nouvelle note (sans sa valeur), devoir, date limite, document. Un clic mène au bon endroit ; **C'est vu** vide le bloc, et chaque ligne s'efface au bout de 7 jours. À la toute première visite, il n'y a rien à comparer : le bloc n'apparaît pas.
+- **Préparer un DS** : depuis la carte « DS à venir » ou la bulle d'un DS dans le planning. Le compte à rebours et les séances qu'il te reste, les documents du cours à cocher au fur et à mesure (annales d'abord), et un curseur qui montre ce que ta note changerait dans la matière et dans chaque UE. Les cases « Revu » restent sur ton ordinateur ; rien n'est envoyé.
+- **Réviser avec mon IA** : sur la page d'un DS. Choisis un quiz, une fiche, un DS blanc ou une explication, coche les documents : l'application les télécharge dans un dossier, copie une consigne que tu peux modifier, et ouvre le dossier. Tu glisses les fichiers dans l'IA que tu utilises déjà (ChatGPT, Claude, Gemini, Le Chat…) et tu colles la consigne. L'application n'appelle aucune IA et ne lui envoie rien. L'IA peut se tromper, et ces documents appartiennent à tes profs : ne les publie pas.
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
 - **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
-- **Notes** : moyenne, rang et UE du semestre (par UE ou par matière, avec toutes les évaluations). Les nouvelles notes sont signalées.
+- **Notes** : moyenne, rang et UE du semestre (par UE ou par matière, avec toutes les évaluations). Les nouvelles notes sont signalées pendant 7 jours, ou jusqu'à ce que tu ouvres la page.
 - **Mails** : 25 derniers mails de la boîte de réception.
 - **Réglages** : lien ADE, mails, couleurs, thème, cours masqués (voir plus haut).
 
@@ -195,8 +198,11 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes qui ne viennent pas de `localhost`.
 - Tes réglages sont dans `settings.json`, dans [ton dossier de données](#où-sont-mes-données-) (lien ADE, adresse mail, couleurs, cours masqués, thème, options avancées), lisible par toi seul. **Jamais ton mot de passe.** Les jetons Moodle et Outlook y sont aussi.
 - Le lien ADE contient un jeton personnel : la page ne l'affiche jamais en entier, et le journal (`amphi-buddy.log`) masque les jetons, clés et liens personnels. Ne partage pas ton dossier de données ni des captures où ils apparaîtraient.
+- Pour « Depuis ta dernière visite », ton navigateur garde sur cet ordinateur ce que tu as déjà vu : titres, horaires et salles de tes cours, dates limites, identifiants des devoirs, documents et notes. **Jamais la valeur d'une note.** C'est séparé par compte, et **Tout effacer de cet ordinateur** le supprime.
+- **Réviser avec mon IA** : la consigne contient la matière, le DS, les noms des fichiers et, seulement si tu coches la case, tes notes dans cette matière. Jamais ton nom, ton identifiant, ton groupe, ton classement, ton mail ni ton lien ADE. Relis-la quand même : un nom de fichier ou un titre écrit par un prof y est repris tel quel. Les liens vers les IA ouvrent leur page d'accueil, sans rien dans l'adresse.
+- Les documents préparés sont dans le sous-dossier `revisions` de ton dossier de données, un dossier par DS : 20 fichiers et 200 Mo au maximum, uniquement depuis ton Moodle. Préparer à nouveau le même DS remplace tout le contenu de son dossier, y compris ce que tu y aurais ajouté.
 - Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
-- Les routes qui arrêtent l'application ou créent un raccourci (`/api/quit`, `/api/raccourci`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
+- Les routes qui arrêtent l'application, créent un raccourci ou préparent un dossier de révision (`/api/quit`, `/api/raccourci`, `/api/reviser`, `/api/reviser/ouvrir`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
 - Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal et ton `config.py`).
 - **Ancienne installation** : si tu utilisais les sources avec un dossier `.cache/`, il est déplacé une seule fois vers le dossier de données au premier lancement (noté dans le journal). Rien à refaire.
 
@@ -207,12 +213,16 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | Rien ne se passe au double-clic (Windows) | Installe Python depuis python.org en cochant « Add python.exe to PATH », puis relance `lancer.bat`. |
 | « lancer.command ne peut pas être ouvert » (macOS) | Clic droit sur le fichier → **Ouvrir** → **Ouvrir**. |
 | « … est indisponible (erreur 503, délai dépassé…) » | Le service de l'université (ou de Microsoft) ne répond pas. Attends puis clique sur **Réessayer** : inutile de te reconnecter. |
+| « certificat de sécurité refusé » | Amphi Buddy n'a pas pu vérifier que c'est le vrai serveur, et ne lui a rien envoyé. Vérifie l'heure de l'ordinateur, puis essaie sur un autre réseau (Wi-Fi public, antivirus). Sur macOS avec les sources, lance une fois `Install Certificates.command` (dossier Python dans Applications). |
 | « Connexion UniCA refusée » | Vérifie identifiant et mot de passe. Avec la double authentification, utilise `MOODLE_TOKEN` (voir plus bas). |
 | « Ce lien sert à consulter ADE, pas à l'exporter » | Tu as collé l'adresse de la page ADE. Utilise **Exporter l'agenda** → **Générer URL**. |
 | « Ce lien ne renvoie pas d'emploi du temps » | Régénère le lien d'export dans ADE et colle-le dans **Réglages → Emploi du temps → Changer**. |
 | La connexion Outlook n'aboutit pas | Le message reste affiché sur la page **Mails** et dit quoi faire. S'il parle d'un administrateur, ton université bloque cet accès : utilise Outlook dans ton navigateur. |
 | Le tri CM/TD/TP se trompe | Il se base sur les noms (« TD3 », « TP », « Annales »…). Les règles sont dans `sources/moodle.py` (`CAT_RULES`). |
-| « Le port 8765 est utilisé par un autre programme » | Amphi Buddy affiche ce message dans une page du navigateur. Ferme l'autre programme, ou change de port : `--port 8800` au lancement, ou `PORT = 8800` dans `config.py`. (Si c'est Amphi Buddy lui-même qui tourne déjà, il rouvre simplement sa page.) |
+| « Le port 8765 est utilisé par un autre programme » | Amphi Buddy affiche ce message dans une page du navigateur. Ferme l'autre programme, ou change de port : `--port 8800` au lancement, ou `PORT = 8800` dans `config.py`. (Si c'est Amphi Buddy lui-même qui tourne déjà, il rouvre sa page, ou remplace l'ancienne version si le code a changé.) |
+| « Amphi Buddy a été mis à jour : quitte-le et relance-le » | Le programme ouvert est plus ancien que la page. Clique sur **Quitter** dans le bandeau, puis relance-le. Ta session est gardée si tu avais coché **Se souvenir de moi**. |
+| « Une autre version d'Amphi Buddy tourne encore… » | Au lancement, l'ancienne version doit s'arrêter toute seule ; elle ne l'a pas fait en 10 secondes, et n'est jamais arrêtée de force. Ouvre sa page, **Réglages → Quitter Amphi Buddy**, puis relance. |
+| « Un dépôt de devoir est en cours » | Amphi Buddy refuse de s'arrêter pendant un envoi vers Moodle, pour ne pas le couper. Attends la fin, puis recommence. (La version 0.1.1 et les précédentes n'ont pas cette protection : avant de les remplacer, vérifie qu'aucun dépôt n'est en cours.) |
 | Rien ne s'affiche au double-clic de l'application | Regarde `amphi-buddy.log` dans [ton dossier de données](#où-sont-mes-données-) et signale l'erreur. Une page d'erreur doit s'ouvrir dans le navigateur ; sinon, vérifie que l'antivirus ne l'a pas mise en quarantaine. |
 
 ---
@@ -225,7 +235,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 | Option | Effet |
 |---|---|
-| `--demo` | Données fictives, sans compte. Rien n'est écrit sur le disque. |
+| `--demo` | Données fictives, sans compte. Rien n'est écrit dans ton dossier de données ; les documents fictifs de « Réviser avec mon IA » vont dans un dossier temporaire, supprimé quand tu quittes l'application. |
 | `--demo --setup` | L'assistant de premier lancement, en démo (le lien ADE fictif est accepté). |
 | `--demo --panne notes` | Simule un service en panne : `notes`, `moodle`, `ade` ou `mail`. `notes:20` : la panne commence après 20 s (le temps de charger les données) ; `notes:20-60` : le service revient à 60 s. |
 | `--demo --interdit remise` | Simule un Moodle qui refuse une étape du dépôt : `envoi`, `brouillon` ou `remise`. |
@@ -307,7 +317,7 @@ python -m venv .venv-build
 - **Pas de console** sous Windows et macOS. Les erreurs vont dans `amphi-buddy.log` et, au démarrage, dans une page ouverte dans le navigateur.
 - **Chemins** : tout fichier embarqué (`web/`, `sources/profils/`, `assets/`) est retrouvé par `sources/chemins.py` (`ressource()`), qui gère le mode exe (`sys._MEIPASS`) et le mode sources.
 - **Icônes** : `python outils/generer_icones.py` (Pillow) régénère `assets/` à partir de la marque ; les fichiers générés sont commités.
-- **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives).
+- **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives). `/api/ping` donne aussi l'empreinte du code chargé (la version seule pour l'exe) : au lancement, une instance dont l'empreinte diffère est remplacée.
 - **Publier** : change `__version__`, commite, puis **toi** crée le tag : `git tag v1.1.0 && git push origin v1.1.0`. Le workflow `.github/workflows/publier.yml` teste, construit les trois systèmes, vérifie chaque exe (`verifier_exe.py`) et attache les archives à une Release **en brouillon** ; relis-la et publie-la sur GitHub. Il refuse un tag qui ne correspond pas à `__version__`.
 - Les exe ne sont pas signés (Windows : SmartScreen ; macOS : Gatekeeper). Ils ne sont pas non plus notarisés ; le build macOS est celui d'un runner Apple Silicon.
 

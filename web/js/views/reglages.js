@@ -100,7 +100,7 @@ export async function viewSettings() {
     ${me.application ? sectionApplication(me.application) : ""}
 
     <section class="panel set-sec danger-sec" aria-labelledby="set-wipe"><h2 id="set-wipe">Effacer</h2>
-      <p class="set-help">Supprime de cet ordinateur la session, les jetons Moodle et Outlook et tous les réglages (lien ADE, couleurs…). Le dashboard revient à l'assistant de premier lancement.</p>
+      <p class="set-help">Supprime de cet ordinateur la session, les jetons Moodle et Outlook, les documents préparés pour réviser et tous les réglages (lien ADE, couleurs…). Le dashboard revient à l'assistant de premier lancement.</p>
       <div class="set-actions"><button class="btn danger" type="button" id="wipe">Tout effacer de cet ordinateur</button></div>
     </section>
     </div>`;
@@ -114,10 +114,11 @@ export async function viewSettings() {
     if (!await confirmModal(modale)) return;
     try {
       await postJSON("/api/reset", { confirm: true });
+      state.me.reperes = null;   // une réponse encore en route ne doit rien réécrire (features/visite/etat.js)
       try { localStorage.clear(); sessionStorage.clear(); } catch { /* sans stockage */ }
       location.hash = "";
       location.reload();
-    } catch (e) { fail(e); }
+    } catch (e) { toast(e.message, 8000); }   // « Ferme tel fichier, puis recommence » : le temps de le lire
   };
   $("#set-etab")?.addEventListener("click", () => effacerTout({
     title: "Changer d'établissement ?",
@@ -243,7 +244,7 @@ export async function viewSettings() {
   // Tout effacer
   $("#wipe").addEventListener("click", () => effacerTout({
     title: "Tout effacer de cet ordinateur ?",
-    text: "Session, jetons Moodle et Outlook, lien ADE, couleurs et autres réglages seront supprimés. Il faudra refaire l'assistant.",
+    text: "Session, jetons Moodle et Outlook, documents préparés pour réviser, lien ADE, couleurs et autres réglages seront supprimés. Il faudra refaire l'assistant.",
     ok: "Tout effacer",
   }));
 }

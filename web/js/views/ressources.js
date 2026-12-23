@@ -5,27 +5,17 @@ import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { subjStyle, subjTag, subjectOf } from "../core/subjects.js";
 import { courseByCode } from "../core/cours.js";
+import { boutonTelecharger, extBadge, fichierUnique, ouvrirDoc } from "../components/document.js";
 import { bandeau } from "../components/panne.js";
 
 const res = { course: "all", q: "", cat: "Tout", group: "section" };
-const KIND_LABEL = { pdf: "pdf", slides: "ppt", doc: "doc", sheet: "xls", archive: "zip", code: "code", image: "img", file: "fichier", audio: "son" };
 const CATS = ["Tout", "CM", "TD", "TP", "Examen", "Autre"];
 const CAT_LABEL = { Tout: "Tout", CM: "Cours", TD: "TD", TP: "TP", Examen: "Examens", Autre: "Autres" };
 const fresh = (it) => it.modified && Date.now() / 1000 - it.modified < 7 * 86400;
 const size = (b) => b > 1e6 ? `${(b / 1e6).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(b / 1e3))} Ko`;
 
-function extBadge(it) {
-  if (KIND_LABEL[it.kind]) {
-    const ext = it.files[0]?.name?.split(".").pop()?.toLowerCase();
-    const label = ext && ext.length <= 4 ? ext : KIND_LABEL[it.kind];
-    return `<span class="ext k-${it.kind}">${esc(label)}</span>`;
-  }
-  const ic = icon({ link: "link", folder: "folder", page: "page", assign: "upload", quiz: "quiz", forum: "forum", video: "video" }[it.kind] || "page");
-  return `<span class="ext round k-${it.kind}">${ic}</span>`;
-}
-
 function itemRow(it, course, showCourse) {
-  const file = it.files.length === 1 && it.files[0].fileurl ? it.files[0] : null;
+  const file = fichierUnique(it);
   const kindText = { link: "Lien", folder: `Dossier, ${it.files.length} fichier${it.files.length > 1 ? "s" : ""}`, page: "Page", assign: "Devoir", quiz: "Quiz", forum: "Forum" }[it.kind];
   const meta = [
     `<span class="tag t-${it.category}">${CAT_LABEL[it.category] || it.category}</span>`,
@@ -35,11 +25,10 @@ function itemRow(it, course, showCourse) {
     file && file.size ? `<span>${size(file.size)}</span>` : "",
     it.modified ? `<span class="${fresh(it) ? "fresh" : ""}">${fresh(it) ? "Nouveau, " : ""}${fDate.format(new Date(it.modified * 1000))}</span>` : "",
   ].join("");
-  const openUrl = it.external || it.url;
   return `<div class="item">${extBadge(it)}
-    <div><a class="item-name" href="${esc(openUrl)}" target="_blank" rel="noopener">${esc(it.name)}</a><div class="item-meta">${meta}</div></div>
+    <div><a class="item-name" href="${esc(ouvrirDoc(it))}" target="_blank" rel="noopener">${esc(it.name)}</a><div class="item-meta">${meta}</div></div>
     <div class="item-act">
-      ${file ? `<a class="btn ghost" href="/api/file?u=${encodeURIComponent(file.fileurl)}" title="Télécharger ${esc(file.name)}">${icon("download")}<span class="sr">Télécharger</span></a>` : ""}
+      ${boutonTelecharger(it)}
       <a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener" title="Ouvrir sur Moodle">${icon("external")}<span class="sr">Ouvrir sur Moodle</span></a>
     </div></div>`;
 }

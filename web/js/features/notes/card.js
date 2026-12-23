@@ -6,7 +6,7 @@ import { rankPill } from "../../components/rank.js";
 import { bandeau } from "../../components/panne.js";
 import { ueStyle } from "../../core/subjects.js";
 import { fmt, gradeCls } from "./format.js";
-import { notesData, notesLoginForm, bindNotesLogin } from "./data.js";
+import { notesLoginForm, bindNotesLogin } from "./data.js";
 
 const semNom = (d) => (d.semestres.find((s) => s.actuel) || {}).nom || "";
 
@@ -41,11 +41,12 @@ function intro(box) {
   box.classList.add("intro");
 }
 
-export async function renderNotesCard() {
+// `reponse` : promesse du relevé, partagée avec le bloc « Depuis ta dernière visite ».
+export async function renderNotesCard(reponse) {
   const box = $("#home-notes");
   if (!box) return;
   try {
-    box.innerHTML = notesCard(await notesData());
+    box.innerHTML = notesCard(await reponse);
     intro(box);
   } catch (e) {
     if (e.code === "notes_login_required") {

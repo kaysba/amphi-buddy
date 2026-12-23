@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vérifie un exe Amphi Buddy construit : démarrage en démo, /api/ping, refus de /api/quit sans Origin, arrêt par /api/quit.
+"""Vérifie un exe Amphi Buddy construit : certificats, démarrage en démo, /api/ping, refus de /api/quit sans Origin, arrêt par /api/quit.
 
   python outils/verifier_exe.py dist/amphi-buddy/amphi-buddy [--port 8799] [--version 1.0.0]
 
@@ -48,6 +48,10 @@ def main():
     a = p.parse_args()
     with tempfile.TemporaryDirectory() as donnees:
         env = {**os.environ, "AMPHI_BUDDY_DATA": donnees}
+        # Comme sur un Mac ordinaire : aucune liste d'autorités sur l'ordinateur, l'exe doit se servir de la sienne.
+        absent = os.path.join(donnees, "absent")
+        certificats = subprocess.run([a.exe, "--verifier-certificats"], timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     env={**env, "SSL_CERT_FILE": absent, "SSL_CERT_DIR": absent}).returncode
         t0 = time.time()
         proc = subprocess.Popen([a.exe, "--demo", "--no-browser", "--port", str(a.port)], env=env,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -61,12 +65,12 @@ def main():
             except (OSError, ValueError):
                 time.sleep(0.05)
         demarrage = time.time() - t0
-        erreurs = []
+        erreurs = ["aucune autorité de certification : HTTPS et mails seraient refusés"] if certificats else []
         if not ok:
             erreurs.append("le serveur ne répond pas")
             proc.kill()                        # personne n'a demandé /api/quit : ne pas attendre son arrêt ci-dessous
         else:
-            if set(ping) != {"app", "version"} or ping["app"] != "Amphi Buddy":
+            if ping != {"app": "Amphi Buddy", "version": ping.get("version"), "empreinte": ping.get("version")}:
                 erreurs.append(f"/api/ping inattendu : {ping}")
             if a.version and ping.get("version") != a.version:
                 erreurs.append(f"version {ping.get('version')} au lieu de {a.version}")

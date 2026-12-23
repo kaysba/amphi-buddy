@@ -2,7 +2,7 @@
 import { $, esc } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { ago, fDate, hm } from "../core/dates.js";
-import { MUET, saveSettings, store, toast } from "../core/api.js";
+import { appel, MUET, saveSettings, store, toast } from "../core/api.js";
 import { state } from "../core/state.js";
 import { openModal, closeModal } from "../core/modal.js";
 
@@ -83,10 +83,10 @@ export function bindMailConnect(root, after, before) {
   const demander = async (secours) => {
     if (!(await enregistrer()) || (before && (await before()) === false)) return "";
     try {
-      const r = await fetch(`/api/mail/auth-url${secours ? "?collage=1" : ""}`).then((x) => x.json());
+      const r = await appel(`/api/mail/auth-url${secours ? "?collage=1" : ""}`).then((x) => x.json());
       dire(r.error || "");
       return r.url || "";
-    } catch { dire(MUET); return ""; }
+    } catch (e) { dire(e.code === "mise_a_jour" ? e.message : MUET); return ""; }
   };
   $("#mail-login", box)?.addEventListener("click", async () => {
     const url = await demander(false);
@@ -104,14 +104,14 @@ export function bindMailConnect(root, after, before) {
     if (!url || busy) return;
     busy = true;
     try {
-      const r = await fetch("/api/mail/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const r = await appel("/api/mail/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
       const data = await r.json();
       if (data.error) { dire(data.error); return; }
       dire("");
       toast("Outlook connecté");
       delete store["/api/mails"];
       after();
-    } catch { dire(MUET); } finally { busy = false; }
+    } catch (e) { dire(e.code === "mise_a_jour" ? e.message : MUET); } finally { busy = false; }
   };
   form.addEventListener("submit", (ev) => { ev.preventDefault(); submit(); });
   input.addEventListener("paste", () => setTimeout(() => { if (/[?&]code=/.test(input.value)) submit(); }, 0));

@@ -10,7 +10,15 @@ import { bandeau } from "../components/panne.js";
 
 const plan = { mode: "week", anchor: startOfDay(new Date()) };
 
+// #/planning?jour=2026-12-24 (bloc « Depuis ta dernière visite ») : lu une fois, puis les flèches reprennent la main.
+function jourDemande() {
+  const jour = new Date(`${new URLSearchParams(location.hash.split("?")[1] || "").get("jour")}T00:00`);
+  if (!Number.isNaN(jour.getTime())) plan.anchor = jour;
+  if (location.hash.includes("?")) history.replaceState(null, "", "#/planning");
+}
+
 export async function viewPlanning() {
+  jourDemande();
   const { mode } = plan;
   const start = mode === "week" ? monday(plan.anchor) : plan.anchor;
   const end = mode === "week" ? addDays(start, 6) : start;

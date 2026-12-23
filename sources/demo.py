@@ -1,8 +1,15 @@
 """Données fictives pour essayer le dashboard sans configuration (python dashboard.py --demo)."""
 import datetime as dt
 import io
+import secrets
 import time
 import zipfile
+from urllib.parse import quote
+
+from .common import DocumentManquant
+
+T0 = time.time()                      # les dates des devoirs et des documents partent du lancement : elles ne bougent pas ensuite
+LANCEMENT = secrets.token_hex(4)      # chaque démo repart du même état « déjà vu » (voir reperes)
 
 COURSES = [
     ("R3.01", "R3.01 Développement web"),
@@ -32,6 +39,8 @@ PLAN = [  # (jour 0=lundi, h début, durée h, titre, salle, prof)
 
 # Évaluations datées (jours à partir d'aujourd'hui, h début, durée h, titre, salle, prof).
 # Elles couvrent les trois couleurs du bloc « DS à venir » et un faux positif (ADS n'est pas un DS).
+# Page d'un DS : R3.08 a tout (son évaluation « DS2 » est au même jour dans _MODULES), R3.06 et R3.01 n'ont pas
+# d'évaluation dans le relevé (estimation), R3.05 n'a pas d'annales.
 DS_DEMO = [
     (1, 8, 2, "DS - R3.08 Probabilités", "Amphi Ouest", "Mme Haddad"),
     (5, 9, 1.5, "DS - R3.06 Architecture des réseaux", "Amphi Est", "M. Garnier"),
@@ -74,12 +83,13 @@ def events(start, end):
 
 
 def _f(name, size, days):
-    return {"name": name, "size": size, "path": "/", "fileurl": "", "modified": time.time() - days * 86400}
+    return {"name": name, "size": size, "path": "/", "fileurl": f"demo://doc/{name}", "modified": int(T0) - days * 86400}
 
 
 def _item(i, name, kind, cat, days, files=None, corr=False, mod="resource"):
+    url = f"/api/file?u={quote(files[0]['fileurl'], safe='')}" if files else "#"   # un document de démo s'ouvre vraiment
     return {"id": i, "name": name, "kind": kind, "mod": mod, "category": cat, "correction": corr,
-            "url": "#", "external": None, "files": files or [], "modified": time.time() - days * 86400}
+            "url": url, "external": None, "files": files or [], "modified": int(T0) - days * 86400}
 
 
 def resources():
@@ -117,7 +127,7 @@ def resources():
                                                ("Dépôt Git du groupe", "link", "Autre", 45)])],
         "R3.12": [("Unit 4 – Job interviews", [("Vocabulary list", "doc", "Autre", 14), ("Mock interview questions", "pdf", "TD", 13)])],
     }
-    for short, full in COURSES:
+    for cid, (short, full) in enumerate(COURSES, 101):
         sections = []
         for sname, items in contents.get(short, []):
             its = []
@@ -128,7 +138,7 @@ def resources():
                 mod = "url" if kind == "link" else "resource"
                 its.append(_item(n, name, kind, cat, days, files, "corrig" in name.lower(), mod))
             sections.append({"name": sname, "items": its})
-        out.append({"id": hash(short) % 10000, "name": full, "short": short, "url": "#", "lastaccess": 0,
+        out.append({"id": cid, "name": full, "short": short, "url": "#", "lastaccess": 0,
                     "sections": sections})
     return out
 
@@ -238,7 +248,7 @@ def capacites():
 
 
 def _ROWS():  # noqa: N802
-    now = time.time()
+    now = T0
     h = 3600
     return [
         ("Compte rendu TP3 OSPF", "R3.06 Architecture des réseaux", "R3.06", now + 30 * h, "a_rendre", 0),
@@ -298,9 +308,21 @@ def delete_file(i, nom):
 
 def file_bytes(url):
     """Contenu d'un fichier de démo (demo://id/nom) et son type MIME."""
-    i, nom = url[len("demo://"):].split("/", 1)
-    data = _state(int(i))["fichiers"].get(nom) or _demo_file(nom)
-    return data, ("application/pdf" if nom.endswith(".pdf") else "application/zip" if nom.endswith(".zip") else "text/plain")
+    i, nom = url[len("demo://"):].split("/", 1)   # i : id du devoir, ou « doc » pour un document de cours
+    data = (_state(int(i))["fichiers"].get(nom) if i != "doc" else None) or _demo_file(nom)
+    return data, ("application/pdf" if nom.endswith(".pdf") else "application/zip" if nom.endswith(".zip") else "text/plain; charset=utf-8")
+
+
+INTROUVABLE = "demo://doc/TD3 – Correction.pdf"     # R3.06 : pour voir ce que donne un document retiré par le prof
+
+
+def lire_fichier(url):
+    """Comme Moodle.lire_fichier, pour « Réviser avec mon IA »."""
+    if not url.startswith("demo://doc/"):
+        raise DocumentManquant("ce n'est pas un fichier de ton Moodle")
+    if url == INTROUVABLE:
+        raise DocumentManquant("introuvable sur Moodle")
+    yield file_bytes(url)[0]
 
 
 def mails():
@@ -341,7 +363,7 @@ _MODULES = {
         ("R3.07", "SQL dans un langage de programmation", "ressource", {2: 10, 4: 12},
          [("TP Jointures", 15, 15, .5), ("DS SQL", 5, 17.5, .5)]),
         ("R3.08", "Probabilités", "ressource", {5: 15},
-         [("DS1", 18, 8.5, .5), ("DS2", -9, None, .5)]),
+         [("DS1", 18, 8.5, .5), ("DS2", -1, None, .5)]),
         ("R3.09", "Cryptographie et sécurité", "ressource", {3: 8, 5: 6}, []),
         ("R3.10", "Management des systèmes d'information", "ressource", {4: 10, 6: 12},
          [("Étude de cas", 14, 7, 1)]),
@@ -442,3 +464,64 @@ def notes(semestre_id=None):
                  for k, (i, n, a) in enumerate(_SEMESTRES)]
     num = next((n for i, n, _ in _SEMESTRES if i == semestre_id), _SEMESTRES[-1][1])
     return {"semestres": semestres, "releve": _releve_demo(num)}
+
+
+# ── Depuis ta dernière visite ───────────────────────────────
+def reperes(premiere_visite=False):
+    """Compte fictif et état « déjà vu » que la page reprend à chaque lancement (format de web/js/features/visite/etat.js).
+    C'est la vraie comparaison qui tourne ensuite : cet état est celui d'aujourd'hui, à un changement de chaque type près."""
+    out = {"compte": "demo", "ade": "demo", "filtre": "demo", "lancement": LANCEMENT}
+    return out if premiere_visite else {**out, "etat": _etat_vu()}
+
+
+def _etat_vu():
+    return {"v": 1, "lancement": LANCEMENT, "depuis": {}, "notes": _notes_vues(), "planning": {"a": "demo", **_planning_vu()},
+            "moodle": {"f": "demo", "devoirs": _devoirs_vus(), "documents": _documents_vus()}}
+
+
+def _planning_vu():
+    jour, now = dt.date.today(), dt.datetime.now().astimezone()
+    ms = lambda d: int(d.timestamp() * 1000)  # noqa: E731
+    vus = {}
+    for e in events(jour, jour + dt.timedelta(days=14)):
+        s, f = dt.datetime.fromisoformat(e["start"]), dt.datetime.fromisoformat(e["end"])
+        if f > now:
+            vus[(e["title"], s)] = {"t": e["title"], "d": ms(s), "f": ms(f), "s": [e["room"]], "u": []}
+    plus_tard = [k for k in vus if (k[1].date() - jour).days >= 2 and not k[0].startswith("DS")]
+    # Salle changée : le DS de demain, qui est là quel que soit le jour où on lance la démo.
+    demain = next(k for k in vus if k[0].startswith("DS") and (k[1].date() - jour).days == 1)
+    vus[demain]["s"] = ["Amphi Est"]
+    # Cours déplacé : il était prévu le lendemain.
+    deplace = vus[next(k for k in plus_tard if " TD" in k[0])]
+    deplace["d"], deplace["f"] = deplace["d"] + 86400000, deplace["f"] + 86400000
+    # Cours ajouté : on ne l'avait pas vu. Cours annulé : il n'existe plus.
+    del vus[next(k for k in plus_tard if " TP" in k[0])]
+    annule = dt.datetime.combine(jour + dt.timedelta(days={3: 4, 4: 3}.get(jour.weekday(), 2)), dt.time(16)).astimezone()
+    vus["annule"] = {"t": "R3.02 Qualité de dev TD", "d": ms(annule), "f": ms(annule) + 7200000, "s": ["Salle 112"], "u": []}
+    return {"h": ms(now + dt.timedelta(days=14)), "c": list(vus.values())}
+
+
+def _notes_vues():
+    """Tout, sauf les notes des derniers jours."""
+    limite = (dt.date.today() - dt.timedelta(days=4)).isoformat()
+    return [e["id"] for m in notes()["releve"]["modules"] for e in m["evaluations"] if e["note"] is not None and e["date"] <= limite]
+
+
+def _devoirs_vus():
+    """Le livrable de la SAÉ n'était pas encore donné ; le mini shell était à rendre trois jours plus tôt."""
+    vus = {str(a["id"]): a["due"] for a in assignments()}
+    del vus["2"]
+    vus["3"] -= 3 * 86400
+    return vus
+
+
+def _documents_vus():
+    """Le chapitre PHP n'était pas encore en ligne ; un corrigé a été remplacé."""
+    recent = int(T0) - 4 * 86400
+    vus = {}
+    for c in resources():
+        docs = {str(i["id"]): i["modified"] for s in c["sections"] for i in s["items"]}
+        if c["short"] == "R3.01":
+            docs = {i: m for i, m in docs.items() if m < recent}
+        vus[str(c["id"])] = {i: m - 86400 if m > recent else m for i, m in docs.items()}
+    return vus

@@ -14,7 +14,9 @@ Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (c
 Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
 données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
+import atexit
 import datetime as dt
+import hashlib
 import json
 import logging
 import mimetypes
@@ -23,7 +25,9 @@ import re
 import secrets
 import shutil
 import socketserver
+import ssl
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -45,8 +49,8 @@ LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas impo
 
 try:
     from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal, pannes,  # noqa: E402
-                         raccourci, settings)
-    from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET  # noqa: E402
+                         raccourci, revisions, settings)
+    from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET, sans_dates  # noqa: E402
     from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
                                 TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
                                 statut_en_panne)
@@ -102,6 +106,9 @@ if LANCE_A_LA_MAIN:
     if "--version" in sys.argv:
         print(f"Amphi Buddy {__version__}")
         sys.exit(0)
+    chemins.certificats_embarques()
+    if "--verifier-certificats" in sys.argv:      # pour outils/verifier_exe.py : l'exe connaît-il au moins une autorité ?
+        sys.exit(0 if ssl.create_default_context().get_ca_certs() else 1)
     _demarrer_systeme()
 
 # La démo n'utilise ni config.py ni settings.json, et n'écrit rien : captures sans donnée personnelle.
@@ -292,12 +299,37 @@ def api_reset(payload):
     """« Tout effacer de cet ordinateur » : session, jetons et réglages (tout le dossier de données)."""
     if payload.get("confirm") is not True:
         raise settings.ReglageInvalide("Confirmation manquante.")
+    revisions.effacer(_dossier_revisions())     # en premier : s'il reste un document ouvert, on le dit et rien d'autre n'est effacé
     api_logout()
     if not DEMO:
         _effacer_donnees(common.CACHE_DIR)
         LOG.info("Données effacées à la demande de l'utilisateur.")
     settings.oublier()
     return {"ok": True}
+
+
+# ── Réviser avec mon IA ─────────────────────────────────────
+def _dossier_revisions():
+    """Dans le dossier de données. En démo, un dossier temporaire supprimé à l'arrêt : la démo n'écrit jamais chez l'utilisateur."""
+    if not DEMO:
+        return os.path.join(common.CACHE_DIR, revisions.DOSSIER)
+    if not DEMO_STATE.get("dossier"):
+        DEMO_STATE["dossier"] = tempfile.mkdtemp(prefix="amphi-buddy-demo-")
+        atexit.register(shutil.rmtree, DEMO_STATE["dossier"], True)
+    return os.path.join(DEMO_STATE["dossier"], revisions.DOSSIER)
+
+
+def api_reviser(payload):
+    """Copie les documents choisis pour un DS dans son dossier. N'ouvre rien : la page copie d'abord la consigne, tant qu'elle
+    est au premier plan (sinon le navigateur refuse)."""
+    if DEMO:
+        pannes.simuler("moodle")
+    return revisions.preparer(_dossier_revisions(), payload.get("cours"), payload.get("debut"), payload.get("fichiers"),
+                              demo.lire_fichier if DEMO else moodle.lire_fichier)
+
+
+def api_reviser_ouvrir(payload):
+    return revisions.ouvrir(_dossier_revisions(), payload.get("cours"), payload.get("debut"))
 
 
 def api_raccourci():
@@ -484,7 +516,23 @@ def api_me(_q):
     }
     if logged_in():
         me["settings"] = _settings_publics()
+        me["reperes"] = _reperes()
     return me
+
+
+def _empreinte(*morceaux):
+    return hashlib.sha256("\0".join(morceaux).encode()).hexdigest()[:16]
+
+
+def _reperes():
+    """De qui et de quoi vient l'état gardé dans le navigateur (« Depuis ta dernière visite ») : des empreintes, jamais
+    l'identifiant ni le lien ADE. Si l'une change, la page repart d'une première visite."""
+    if DEMO:
+        return demo.reperes(DEMO_SETUP)
+    login = (SESSION["login"] or opt("UNICA_LOGIN") or "").strip().lower()
+    return {"compte": _empreinte(settings.profil()["id"], login),
+            "ade": _empreinte(sans_dates(opt("ADE_ICAL_URL") or "")),
+            "filtre": _empreinte(*sorted(opt("COURS_MASQUES") or []))}
 
 
 def _date(q, key, default):
@@ -613,6 +661,8 @@ POST_ROUTES = {
     "/api/settings/ade": api_settings_ade,
     "/api/reset": api_reset,
     "/api/calendar/key": api_calendar_key,
+    "/api/reviser": api_reviser,
+    "/api/reviser/ouvrir": api_reviser_ouvrir,
 }
 
 ROUTES = {
@@ -632,6 +682,10 @@ class Serveur(ThreadingHTTPServer):
     # pour relancer tout de suite après un arrêt.
     allow_reuse_address = os.name != "nt"
 
+    def __init__(self, *args, **kwargs):
+        self.garde = appli.Garde()
+        super().__init__(*args, **kwargs)
+
     def server_bind(self):
         # HTTPServer.server_bind appelle socket.getfqdn() (DNS inverse) avant d'écouter : sous macOS il peut bloquer le
         # démarrage des dizaines de secondes. Le nom ne nous sert à rien, on garde l'adresse.
@@ -644,6 +698,8 @@ class Serveur(ThreadingHTTPServer):
 
 # POST réservés à la page elle-même : l'en-tête Origin est obligatoire (voir do_POST).
 POST_ORIGINE_OBLIGATOIRE = ("/api/quit", "/api/raccourci")
+# Même exigence, plus la session et un corps JSON : ces routes écrivent des fichiers ou ouvrent un dossier.
+POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -744,6 +800,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuser()
         if self.path in POST_ORIGINE_OBLIGATOIRE:
             return self._post_page_seule()
+        if self.path in POST_ORIGINE_ET_SESSION and not appli.origine_locale(origin, self.server.server_address[1]):
+            return self._refuser()
         depot_post = re.fullmatch(r"/api/assignments/(\d+)/(draft|submit|delete-file)", self.path)
         if depot_post:
             return self._depot_post(int(depot_post.group(1)), depot_post.group(2))
@@ -777,9 +835,15 @@ class Handler(BaseHTTPRequestHandler):
             self._read_body(65536)               # corps vidé : la réponse part proprement avant l'arrêt
             if self.path == "/api/raccourci":
                 return self._json(api_raccourci())
-            LOG.info("Arrêt demandé depuis la page.")
-            self._json({"ok": True}, fermer=True)
-            threading.Timer(0.3, self.server.shutdown).start()   # shutdown() attend la fin de la boucle : jamais dans ce fil
+            if not self.server.garde.demander_arret():
+                LOG.info("Arrêt refusé : un dépôt de devoir est en cours.")
+                return self._json({"error": "Un dépôt de devoir est en cours : attends qu'il soit fini pour quitter Amphi Buddy.",
+                                   "code": appli.DEPOT_EN_COURS}, 409)
+            LOG.info("Arrêt demandé.")
+            try:
+                self._json({"ok": True}, fermer=True)
+            finally:       # même si la réponse ne part pas : l'arrêt est décidé, les dépôts sont déjà refusés
+                threading.Timer(0.3, self.server.shutdown).start()   # shutdown() attend la fin de la boucle : jamais dans ce fil
         except Exception as e:  # noqa: BLE001
             return self._error(e)
 
@@ -813,6 +877,19 @@ class Handler(BaseHTTPRequestHandler):
         return b"".join(chunks)
 
     def _depot_post(self, aid, action):
+        """Un dépôt compte comme « en cours » de la lecture du corps à la réponse : l'instance ne s'arrête pas entre les deux."""
+        if not self.server.garde.commencer_depot():
+            try:
+                self._read_body(65536)           # corps vidé, sinon Windows coupe avant que la page ait lu la réponse
+            except Exception:  # noqa: BLE001
+                self.close_connection = True
+            return self._json({"error": "Amphi Buddy est en train de s'arrêter : rien n'a été envoyé. Relance-le, puis recommence."}, 503)
+        try:
+            return self._traiter_depot(aid, action)
+        finally:
+            self.server.garde.finir_depot()
+
+    def _traiter_depot(self, aid, action):
         envoi = False       # vrai dès qu'une écriture sur Moodle a commencé
         try:
             if not logged_in():
@@ -984,6 +1061,85 @@ def _ouvrir_instance_existante(port):
         webbrowser.open(url)
 
 
+ATTENTE_ARRET = 10      # secondes laissées à une ancienne instance pour rendre le port
+
+
+def _remplacer_instance(port, delai=ATTENTE_ARRET):
+    """Une instance d'Amphi Buddy lancée avec un autre code occupe le port : on lui demande de s'arrêter, puis on prend sa
+    place. Jamais d'arrêt forcé. Retourne le serveur, ou None si un autre lancement a pris la place entre-temps."""
+    fin = time.monotonic() + delai
+    LOG.info("Une autre version d'Amphi Buddy tourne sur le port %s : on lui demande de s'arrêter.", port)
+    print("\n  Une autre version d'Amphi Buddy tourne déjà : elle s'arrête et celle-ci la remplace.")
+    reponse = appli.demander_arret(port, min(5, delai))
+    if reponse == "depot":
+        _fatal("Un dépôt de devoir est en cours dans l'Amphi Buddy déjà ouvert : il n'a pas été interrompu.\n"
+               "Attends qu'il soit fini, puis relance Amphi Buddy.")
+    prochain = time.monotonic() + 1
+    while reponse == "ok":
+        try:
+            return Serveur(("127.0.0.1", port), Handler)      # essayer de prendre le port est le seul test sûr et rapide
+        except OSError:
+            if time.monotonic() >= fin:
+                break
+        if time.monotonic() >= prochain:                      # deux relances à la fois : l'autre a peut-être déjà la place
+            if (appli.identifier(port, 0.5) or {}).get("empreinte") == appli.EMPREINTE:
+                _ouvrir_instance_existante(port)
+                return None
+            prochain = time.monotonic() + 1
+        time.sleep(0.1)
+    _fatal(f"Une autre version d'Amphi Buddy tourne encore sur le port {port} et ne s'est pas arrêtée.\n"
+           f"Ouvre http://localhost:{port}/#/reglages, clique sur « Quitter Amphi Buddy » dans les Réglages, puis relance Amphi Buddy.")
+
+
+def _prendre_le_port(port):
+    """Une seule instance. Retourne le serveur, ou None si une instance du même code tourne déjà (sa page est ouverte).
+    On essaie d'abord de prendre le port (réponse immédiate, sans ping qui, sous Windows, met ~2 s à constater qu'un port est
+    libre). S'il est pris, /api/ping dit si c'est une instance d'Amphi Buddy (même code : on l'ouvre ; autre code : on la
+    remplace) ou un autre programme (on n'y touche pas)."""
+    fin = None
+    while True:
+        try:
+            return Serveur(("127.0.0.1", port), Handler)
+        except OSError as e:
+            if fin is not None and time.monotonic() >= fin:
+                _port_occupe(port, e)
+        existante = appli.identifier(port, delai=3)
+        if existante:
+            break
+        fin = fin or time.monotonic() + 1      # une instance qui se ferme tient encore le port un instant sans répondre
+        time.sleep(0.2)
+    if DEMO:
+        _fatal(f"Amphi Buddy tourne déjà sur le port {port} : lance la démo sur un autre port (--demo --port 8790).")
+    if existante.get("empreinte") == appli.EMPREINTE:
+        _ouvrir_instance_existante(port)
+        return None
+    return _remplacer_instance(port)
+
+
+def _attendre_les_depots(garde):
+    """Ctrl+C : un dépôt en cours va au bout avant l'arrêt (attente par petits bouts : Windows n'interrompt pas les longues)."""
+    dit = False
+    while True:
+        try:
+            if garde.fermer(0.2):
+                return
+            if not dit:
+                dit = True
+                LOG.info("Arrêt demandé pendant un dépôt : on attend sa fin.")
+                print("\n  Un dépôt de devoir est en cours : Amphi Buddy s'arrêtera dès qu'il sera fini.")
+        except KeyboardInterrupt:
+            dit = False
+
+
+def _fermer(httpd):
+    """Rend le port en dernier : une nouvelle instance l'attend peut-être, et la session doit déjà être oubliée (ou gardée)
+    quand elle démarre, sinon on effacerait la sienne."""
+    if not DEMO:
+        forget_unless_remembered()
+        atexit.unregister(forget_unless_remembered)
+    httpd.server_close()
+
+
 def main():
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
@@ -1016,21 +1172,12 @@ def main():
     if demandees and not DEMO:
         _fatal("--panne ne sert qu'avec --demo.")
     PANNES_DEMO.update(demandees)
-    # Une seule instance : on essaie d'abord de prendre le port (réponse immédiate, sans ping qui, sous Windows, met ~2 s à
-    # constater qu'un port est libre). S'il est pris, /api/ping dit si c'est une autre instance d'Amphi Buddy ou un autre
-    # programme. Tout cela passe avant init_session(), qui efface des fichiers de session : un deuxième lancement ne doit
-    # jamais y toucher chez l'instance qui tourne.
-    try:
-        httpd = Serveur(("127.0.0.1", port), Handler)
-    except OSError as e:
-        etat = appli.sonder(port, delai=3)
-        if etat == "nous" and not DEMO:
-            return _ouvrir_instance_existante(port)
-        if etat == "nous":
-            _fatal(f"Amphi Buddy tourne déjà sur le port {port} : lance la démo sur un autre port (--demo --port 8790).")
-        _port_occupe(port, e)
+    # Avant init_session(), qui efface des fichiers de session : un deuxième lancement ne doit jamais y toucher chez
+    # l'instance qui tourne.
+    httpd = _prendre_le_port(port)
+    if httpd is None:
+        return
     if not DEMO:
-        import atexit
         init_session()
         atexit.register(forget_unless_remembered)
     PORT_ACTUEL[0] = port
@@ -1043,9 +1190,9 @@ def main():
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        pass
+        _attendre_les_depots(httpd.garde)
     finally:
-        httpd.server_close()
+        _fermer(httpd)
     LOG.info("Arrêté.")
     print("\n  Arrêté.")
 
