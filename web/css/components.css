@@ -193,6 +193,13 @@ a.due-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 759px) { .toast { bottom: 76px; } }
 
+/* ── Serveur plus ancien que la page : bandeau avec Quitter, au-dessus d'une fenêtre ouverte (l'appel échoue souvent là) ── */
+.perime {
+  position: fixed; top: var(--s4); left: 50%; z-index: 55; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s2) var(--s4);
+  width: max-content; max-width: calc(100vw - 32px); transform: translateX(-50%); padding: var(--s3) var(--s4); border-radius: var(--r-sm);
+  background: var(--orange-tint); color: var(--orange-ink); font-size: var(--fs-sm); box-shadow: var(--shadow-pop);
+}
+
 /* ── Modale commune (mail, dépôt, confirmations) ────────── */
 .modal-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--s4); background: var(--veil); overscroll-behavior: contain; animation: fade-in 150ms ease-out; }
 .modal { width: min(720px, 100%); max-height: min(82vh, 760px); display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); animation: modal-in 150ms ease-out; }

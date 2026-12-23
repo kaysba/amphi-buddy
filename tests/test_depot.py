@@ -309,7 +309,7 @@ class RouteTest(unittest.TestCase):
         cls.d = load_dashboard()
         if not cls.d.DEMO:
             raise unittest.SkipTest("dashboard déjà importé hors démo")
-        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), cls.d.Handler)
+        cls.srv = cls.d.Serveur(("127.0.0.1", 0), cls.d.Handler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
     @classmethod

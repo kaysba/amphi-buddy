@@ -1,5 +1,5 @@
 /* Vue : Mails. */
-import { errorBox, mailsData, skel, store, toast } from "../core/api.js";
+import { appel, errorBox, mailsData, skel, store, toast } from "../core/api.js";
 import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { emit } from "../core/events.js";
@@ -18,7 +18,7 @@ export async function viewMails() {
     $("#mail-tools").innerHTML = `<a class="btn" href="${esc(m.webmail)}" target="_blank" rel="noopener">${icon("external")}Ouvrir Outlook</a>
       <button class="btn ghost" type="button" id="mail-out">Déconnecter</button>`;
     $("#mail-out").addEventListener("click", async () => {
-      await fetch("/api/mail/disconnect", { method: "POST" });
+      try { await appel("/api/mail/disconnect", { method: "POST" }); } catch (e) { toast(e.message); return; }
       delete store["/api/mails"];
       toast("Outlook déconnecté");
       viewMails();

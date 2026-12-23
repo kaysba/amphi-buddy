@@ -156,7 +156,7 @@ class RessourcesTest(unittest.TestCase):
 
 class PingTest(unittest.TestCase):
     def test_contenu_exact(self):
-        self.assertEqual(appli.ping(), {"app": "Amphi Buddy", "version": __version__})
+        self.assertEqual(appli.ping(), {"app": "Amphi Buddy", "version": __version__, "empreinte": appli.EMPREINTE})
         self.assertRegex(__version__, r"^\d+\.\d+\.\d+$")
 
 
@@ -204,7 +204,7 @@ class ServeurTest(unittest.TestCase):
     def test_ping_sans_connexion(self):
         st, corps = self.req("GET", "/api/ping")
         self.assertEqual(st, 200)
-        self.assertEqual(json.loads(corps), {"app": "Amphi Buddy", "version": __version__})
+        self.assertEqual(json.loads(corps), appli.ping())
 
     def test_ping_refuse_un_hote_etranger(self):
         self.assertEqual(self.req("GET", "/api/ping", host="evil.example")[0], 403)

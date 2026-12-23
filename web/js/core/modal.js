@@ -1,6 +1,7 @@
 /* Modale commune (mail, dépôt, confirmations) : Échap, clic sur le fond, piège du focus, retour du focus.
-   Une seule modale à la fois. onEscape / onBackdrop reçoivent close() et décident (le dépôt refuse
-   de se fermer pendant un envoi, et Échap revient en arrière depuis l'écran rouge). */
+   Une seule modale à la fois, sauf une confirmation par-dessus : on retrouve ensuite la première.
+   onEscape / onBackdrop reçoivent close() et décident (le dépôt refuse de se fermer pendant un envoi, et Échap revient
+   en arrière depuis l'écran rouge). */
 import { esc } from "./dom.js";
 
 let current = null;
@@ -28,17 +29,19 @@ export function openModal({ id = "", className = "", labelledBy = "", html = "",
   document.body.appendChild(back);
   document.body.classList.add("modal-open");
   const box = back.firstElementChild;
+  const dessous = current;
 
   const close = () => {
     if (!back.isConnected) return;
     back.remove();
-    document.body.classList.remove("modal-open");
     document.removeEventListener("keydown", onKey, true);
-    if (current && current.back === back) current = null;
+    if (current && current.back === back) current = dessous && dessous.back.isConnected ? dessous : null;
+    if (!current) document.body.classList.remove("modal-open");
     if (opener && opener.focus) opener.focus();
     if (onClose) onClose();
   };
   const onKey = (e) => {
+    if (current && current.back !== back) return;     // une confirmation est ouverte par-dessus
     if (e.key === "Escape") {
       e.preventDefault(); e.stopPropagation();
       if (onEscape) onEscape(close); else close();

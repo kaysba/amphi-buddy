@@ -1,6 +1,6 @@
 /* Amphi Buddy : point d'entrée. Démarrage, rafraîchissement chaque minute, écoute des événements.
    Modules ES natifs, aucune dépendance. */
-import { assignments, logout, mailsData, reessayer, refreshMe, setForceNext, setStatus, store, toast } from "./core/api.js";
+import { appel, assignments, logout, mailsData, reessayer, refreshMe, setForceNext, setStatus, store, toast } from "./core/api.js";
 import { $, main } from "./core/dom.js";
 import { on } from "./core/events.js";
 import { marqueHTML } from "./core/etablissement.js";
@@ -10,6 +10,7 @@ import { initTheme, syncTheme } from "./core/theme.js";
 import { installBulles } from "./components/bulle.js";
 import { installMailClicks } from "./components/mail.js";
 import { closeModal } from "./core/modal.js";
+import { avertirMiseAJour } from "./features/appli/bureau.js";
 import { installAdeClicks } from "./features/ade/modale.js";
 import { installDepotClicks, reprendreDepot, suspendreDepot } from "./features/depot/panel.js";
 import { newEvals, notesData } from "./features/notes/data.js";
@@ -71,6 +72,7 @@ on("data-changed", () => { route(); badges(); });
 on("auth-required", reconnecter(showAuth));
 on("login-required", reconnecter(showLogin));
 on("logged-in", demarrer);
+on("mise-a-jour", avertirMiseAJour);
 
 hydrateIcons();
 installDepotClicks();
@@ -125,7 +127,7 @@ async function retourOutlook() {
   if (!code) return;
   history.replaceState(null, "", location.pathname + location.hash);
   if (code === "ok") { toast("Outlook connecté"); return; }
-  state.mailRetour = await fetch(`/api/mail/retour?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((d) => d.message, () => "");
+  state.mailRetour = await appel(`/api/mail/retour?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((d) => d.message, () => "");
 }
 
 (async function init() {

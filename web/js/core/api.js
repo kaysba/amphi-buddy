@@ -6,7 +6,20 @@ import { emit } from "./events.js";
 
 export const store = {};
 export const MUET = "Amphi Buddy ne répond plus : relance-le, puis actualise la page.";
+export const MIS_A_JOUR = "Amphi Buddy a été mis à jour : quitte-le et relance-le.";
 const injoignable = () => { throw new TypeError(MUET); };   // TypeError : voir features/appli/bureau.js
+// Route inconnue du serveur : il est plus ancien que la page. Un 404 voulu, lui, est du JSON avec son propre message.
+export const routeInconnue = (statut, type) => statut === 404 && !(type || "").includes("json");
+export function miseAJour() {
+  emit("mise-a-jour");       // main.js affiche le bandeau avec le bouton Quitter
+  return Object.assign(new Error(MIS_A_JOUR), { code: "mise_a_jour" });
+}
+// Tous les appels au serveur local passent par ici.
+export async function appel(path, options) {
+  const r = await fetch(path, options).catch(injoignable);
+  if (routeInconnue(r.status, r.headers?.get("Content-Type"))) throw miseAJour();
+  return r;
+}
 const illisible = (statut) => ({ error: `Réponse illisible (HTTP ${statut}). Actualise la page, ou relance Amphi Buddy.` });
 const status = { moodle: "idle", ade: "idle", notes: "idle", mail: "idle" };
 let forceNext = false;
@@ -23,7 +36,7 @@ export async function api(path, { maxAge = 300000, source } = {}) {
   const sep = path.includes("?") ? "&" : "?";
   const entree = { t: Date.now(), panne: false };
   const enPanne = () => { entree.panne = true; entree.t = Date.now(); };
-  const p = fetch(path + (force ? `${sep}refresh=1` : "")).catch(injoignable)
+  const p = appel(path + (force ? `${sep}refresh=1` : ""))
     .then(async (r) => {
       const data = await r.json().catch(() => illisible(r.status));
       if (!r.ok || data.error) {
@@ -102,15 +115,15 @@ export const resources = () => api("/api/resources", { source: "moodle", maxAge:
 
 /* ── Envoi JSON commun (connexion, réglages) ───────────── */
 export async function postJSON(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).catch(injoignable);
+  const r = await appel(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   const data = await r.json().catch(() => illisible(r.status));
   if (!r.ok || data.error) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { code: data.code });
   return data;
 }
-export const refreshMe = async () => { state.me = await fetch("/api/me").then((x) => x.json()); return state.me; };
+export const refreshMe = async () => { state.me = await appel("/api/me").then((x) => x.json()); return state.me; };
 // Établissements proposés par l'assistant (route publique, utilisable avant la connexion).
 // Réponse : des universités, chacune avec ses composantes (un profil complet par composante).
-export const listUniversites = () => fetch("/api/etablissements").then((r) => r.json()).then((d) => d.universites);
+export const listUniversites = () => appel("/api/etablissements").then((r) => r.json()).then((d) => d.universites);
 export const dropStore = (...prefixes) => Object.keys(store).forEach((k) => { if (prefixes.some((p) => k.startsWith(p))) delete store[k]; });
 
 // Enregistre tout de suite (POST /api/settings) ; le serveur valide et vide le cache concerné.
@@ -129,7 +142,7 @@ export async function saveSettings(changes, msg = "Enregistré") {
 }
 
 export async function logout() {
-  await fetch("/api/logout", { method: "POST" });
+  await appel("/api/logout", { method: "POST" });
   location.hash = "";
   location.reload();
 }

@@ -2,7 +2,7 @@
 import { $, esc } from "../../core/dom.js";
 import { icon } from "../../core/icons.js";
 import { fDate, hm, countdown } from "../../core/dates.js";
-import { store } from "../../core/api.js";
+import { appel, miseAJour, routeInconnue, store } from "../../core/api.js";
 import { emit } from "../../core/events.js";
 import { openModal } from "../../core/modal.js";
 import { subjectOf, subjTag } from "../../core/subjects.js";
@@ -15,13 +15,14 @@ import { state } from "../../core/state.js";
 
 let courant = null;   // état du panneau ouvert
 
-function sendXhr(url, body, onProgress, tooBig) {
+export function sendXhr(url, body, onProgress, tooBig) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("POST", url);
     if (typeof body === "string") x.setRequestHeader("Content-Type", "application/json");
     x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
     x.onload = () => {
+      if (routeInconnue(x.status, x.getResponseHeader("Content-Type"))) { reject(miseAJour()); return; }
       let data;
       try { data = JSON.parse(x.responseText); } catch { data = { error: `Réponse illisible (HTTP ${x.status})` }; }
       if (x.status >= 200 && x.status < 300 && !data.error) resolve(data);
@@ -294,7 +295,7 @@ function openDepot(id, repris) {   // repris : dépôt mis de côté par une ses
 
   render();
   // État à jour depuis Moodle (le panneau ne se fie pas à la liste, qui peut dater de quelques minutes).
-  fetch(`/api/assignments/${id}/depot`).then((r) => r.json()).then((s) => {
+  appel(`/api/assignments/${id}/depot`).then((r) => r.json()).then((s) => {
     if (s.code === "service_indisponible" && !st.busy && st.view === "form") { st.errs = [s.error]; render(); }
     if (s.depot && !st.busy && st.view === "form") {
       st.depot = s.depot;
