@@ -1,6 +1,6 @@
 /* Notes : lecture du relevé, notes nouvelles et mot de passe redemandé. */
 import { $ } from "../../core/dom.js";
-import { api, store, refreshMe } from "../../core/api.js";
+import { api, appel, store, refreshMe } from "../../core/api.js";
 import { suivre } from "../visite/comparer.js";
 import { ecrireEtat, lireEtat, reprendreAnciennesNotes } from "../visite/etat.js";
 
@@ -45,7 +45,7 @@ export function bindNotesLogin(root, after) {
     btn.disabled = true;
     err.textContent = "";
     try {
-      const r = await fetch("/api/notes/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: f.password.value }) });
+      const r = await appel("/api/notes/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: f.password.value }) });
       const data = await r.json();
       if (!r.ok || data.error) throw new Error(data.error || `HTTP ${r.status}`);
       f.password.value = "";

@@ -1,5 +1,5 @@
 /* Vue : Notes (relevé complet, par UE ou par matière). */
-import { errorBox, skel, toast } from "../core/api.js";
+import { appel, errorBox, skel, toast } from "../core/api.js";
 import { fDate, iso } from "../core/dates.js";
 import { $, esc, main } from "../core/dom.js";
 import { icon } from "../core/icons.js";
@@ -249,7 +249,7 @@ export async function viewNotes() {
     const b = ev.currentTarget;
     b.disabled = true;
     try {
-      const r = await fetch(`/api/notes/pdf?semestre=${cur}`);
+      const r = await appel(`/api/notes/pdf?semestre=${cur}`);
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await r.blob());

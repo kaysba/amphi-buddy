@@ -70,7 +70,7 @@ def main():
             erreurs.append("le serveur ne répond pas")
             proc.kill()                        # personne n'a demandé /api/quit : ne pas attendre son arrêt ci-dessous
         else:
-            if set(ping) != {"app", "version"} or ping["app"] != "Amphi Buddy":
+            if ping != {"app": "Amphi Buddy", "version": ping.get("version"), "empreinte": ping.get("version")}:
                 erreurs.append(f"/api/ping inattendu : {ping}")
             if a.version and ping.get("version") != a.version:
                 erreurs.append(f"version {ping.get('version')} au lieu de {a.version}")

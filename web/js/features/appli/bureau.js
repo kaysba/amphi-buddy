@@ -1,6 +1,6 @@
 /* Application de bureau : version, raccourci, arrêt depuis la page, et la page « Amphi Buddy est arrêté ».
    Les deux routes (POST /api/quit, /api/raccourci) ne répondent qu'à la page elle-même (en-tête Origin). */
-import { postJSON, toast } from "../../core/api.js";
+import { MIS_A_JOUR, postJSON, toast } from "../../core/api.js";
 import { esc } from "../../core/dom.js";
 import { marqueHTML } from "../../core/etablissement.js";
 import { closeModal, confirmModal } from "../../core/modal.js";
@@ -38,6 +38,14 @@ export async function quitter() {
     if (!(e instanceof TypeError)) { toast(e.message); return; }   // TypeError : le serveur s'est déjà arrêté, c'est le but
   }
   pageArret();
+}
+
+// Le serveur ne connaît pas une route que la page appelle : il a démarré avant la mise à jour. Bandeau unique, qui reste.
+export function avertirMiseAJour() {
+  if (document.querySelector(".perime")) return;
+  document.body.insertAdjacentHTML("beforeend", `<div class="perime" role="alert"><span>${esc(MIS_A_JOUR)}</span>
+    <button class="btn" type="button">Quitter</button></div>`);
+  document.querySelector(".perime").querySelector("button").addEventListener("click", quitter);
 }
 
 async function creerRaccourci(bouton) {

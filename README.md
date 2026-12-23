@@ -50,7 +50,7 @@ Réglages, jetons de session, journal et documents préparés pour réviser sont
 | macOS | `~/Library/Application Support/Amphi Buddy` |
 | Linux | `$XDG_DATA_HOME/amphi-buddy`, sinon `~/.local/share/amphi-buddy` |
 
-- **Mettre à jour** : télécharge la nouvelle version et remplace l'ancien dossier. Tes réglages sont conservés.
+- **Mettre à jour** : quitte Amphi Buddy (**Réglages → Quitter Amphi Buddy**), télécharge la nouvelle version et remplace l'ancien dossier. Tes réglages sont conservés.
 - **Journal** : `amphi-buddy.log` dans ce dossier (rotation automatique). Il ne contient jamais de mot de passe, de jeton ni de lien personnel. Joins-le si tu signales un problème.
 - **Tout effacer** : **Réglages → Tout effacer de cet ordinateur**.
 - **Désinstaller** : supprime le dossier de l'application, le raccourci, et le dossier de données ci-dessus.
@@ -219,7 +219,10 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | « Ce lien ne renvoie pas d'emploi du temps » | Régénère le lien d'export dans ADE et colle-le dans **Réglages → Emploi du temps → Changer**. |
 | La connexion Outlook n'aboutit pas | Le message reste affiché sur la page **Mails** et dit quoi faire. S'il parle d'un administrateur, ton université bloque cet accès : utilise Outlook dans ton navigateur. |
 | Le tri CM/TD/TP se trompe | Il se base sur les noms (« TD3 », « TP », « Annales »…). Les règles sont dans `sources/moodle.py` (`CAT_RULES`). |
-| « Le port 8765 est utilisé par un autre programme » | Amphi Buddy affiche ce message dans une page du navigateur. Ferme l'autre programme, ou change de port : `--port 8800` au lancement, ou `PORT = 8800` dans `config.py`. (Si c'est Amphi Buddy lui-même qui tourne déjà, il rouvre simplement sa page.) |
+| « Le port 8765 est utilisé par un autre programme » | Amphi Buddy affiche ce message dans une page du navigateur. Ferme l'autre programme, ou change de port : `--port 8800` au lancement, ou `PORT = 8800` dans `config.py`. (Si c'est Amphi Buddy lui-même qui tourne déjà, il rouvre sa page, ou remplace l'ancienne version si le code a changé.) |
+| « Amphi Buddy a été mis à jour : quitte-le et relance-le » | Le programme ouvert est plus ancien que la page. Clique sur **Quitter** dans le bandeau, puis relance-le. Ta session est gardée si tu avais coché **Se souvenir de moi**. |
+| « Une autre version d'Amphi Buddy tourne encore… » | Au lancement, l'ancienne version doit s'arrêter toute seule ; elle ne l'a pas fait en 10 secondes, et n'est jamais arrêtée de force. Ouvre sa page, **Réglages → Quitter Amphi Buddy**, puis relance. |
+| « Un dépôt de devoir est en cours » | Amphi Buddy refuse de s'arrêter pendant un envoi vers Moodle, pour ne pas le couper. Attends la fin, puis recommence. (La version 0.1.1 et les précédentes n'ont pas cette protection : avant de les remplacer, vérifie qu'aucun dépôt n'est en cours.) |
 | Rien ne s'affiche au double-clic de l'application | Regarde `amphi-buddy.log` dans [ton dossier de données](#où-sont-mes-données-) et signale l'erreur. Une page d'erreur doit s'ouvrir dans le navigateur ; sinon, vérifie que l'antivirus ne l'a pas mise en quarantaine. |
 
 ---
@@ -314,7 +317,7 @@ python -m venv .venv-build
 - **Pas de console** sous Windows et macOS. Les erreurs vont dans `amphi-buddy.log` et, au démarrage, dans une page ouverte dans le navigateur.
 - **Chemins** : tout fichier embarqué (`web/`, `sources/profils/`, `assets/`) est retrouvé par `sources/chemins.py` (`ressource()`), qui gère le mode exe (`sys._MEIPASS`) et le mode sources.
 - **Icônes** : `python outils/generer_icones.py` (Pillow) régénère `assets/` à partir de la marque ; les fichiers générés sont commités.
-- **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives).
+- **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives). `/api/ping` donne aussi l'empreinte du code chargé (la version seule pour l'exe) : au lancement, une instance dont l'empreinte diffère est remplacée.
 - **Publier** : change `__version__`, commite, puis **toi** crée le tag : `git tag v1.1.0 && git push origin v1.1.0`. Le workflow `.github/workflows/publier.yml` teste, construit les trois systèmes, vérifie chaque exe (`verifier_exe.py`) et attache les archives à une Release **en brouillon** ; relis-la et publie-la sur GitHub. Il refuse un tag qui ne correspond pas à `__version__`.
 - Les exe ne sont pas signés (Windows : SmartScreen ; macOS : Gatekeeper). Ils ne sont pas non plus notarisés ; le build macOS est celui d'un runner Apple Silicon.
 

@@ -42,6 +42,15 @@ def ressource(*parties):
     return os.path.join(racine(), *parties)
 
 
+def code_python(dossier=None):
+    """Les fichiers Python de l'application en mode sources (dashboard.py et sources/), en chemins relatifs, triés."""
+    dossier = dossier or racine()
+    noms = ["dashboard.py"]
+    for parent, _, fichiers in os.walk(os.path.join(dossier, "sources")):
+        noms += [os.path.relpath(os.path.join(parent, f), dossier).replace(os.sep, "/") for f in fichiers if f.endswith(".py")]
+    return sorted(noms)
+
+
 def certificats_embarques(plateforme=None):
     """Au démarrage, avant toute connexion : donne à l'exe une liste d'autorités s'il n'en trouve pas.
 

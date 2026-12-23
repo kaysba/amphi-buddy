@@ -1,5 +1,6 @@
 /* Petit bus d'événements : les modules signalent un changement, main.js décide quoi redessiner.
    « data-changed » (détail : "assignments", "notes", "mails" ou "settings") ;
+   « mise-a-jour » : le serveur est plus ancien que la page ;
    « auth-required » / « login-required » (détail : message) ; « logged-in ». */
 const bus = new EventTarget();
 
