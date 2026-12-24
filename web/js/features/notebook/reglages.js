@@ -4,10 +4,11 @@ import { appel, postJSON, refreshMe, toast } from "../../core/api.js";
 import { esc } from "../../core/dom.js";
 import { emit } from "../../core/events.js";
 import { state } from "../../core/state.js";
-import { CLE_RETOUR, connecter, oublierTout } from "./donnees.js";
+import { CLE_MATIERE, CLE_RETOUR, connecter, oublierTout } from "./donnees.js";
 
 export { CLE_RETOUR };
 const PERMISSIONS = "https://myaccount.google.com/permissions";
+const DEMANDE = 15 * 60000;       // la matière demandée avant de partir chez Google attend au plus un quart d'heure
 
 // `etat` : pourquoi la dernière connexion ou déconnexion n'a pas abouti ({ message, lien }), ou rien.
 export const sectionNotebook = (nb, etat = state.notebook) => `
@@ -44,10 +45,19 @@ export function bindNotebook(root, redessiner) {
 export async function retourNotebook() {
   const code = new URLSearchParams(location.search).get("notebook");
   if (!code) return;
-  let avant = "";
-  try { avant = sessionStorage.getItem(CLE_RETOUR) || ""; sessionStorage.removeItem(CLE_RETOUR); } catch { /* sans stockage */ }
+  let avant = "", demande = "";
+  try {
+    avant = sessionStorage.getItem(CLE_RETOUR) || "";
+    demande = sessionStorage.getItem(CLE_MATIERE) || "";
+    [CLE_RETOUR, CLE_MATIERE].forEach((cle) => sessionStorage.removeItem(cle));      // sert une seule fois
+  } catch { /* sans stockage */ }
   history.replaceState(null, "", location.pathname + (avant || location.hash));
-  if (code === "ok") { toast("Gemini Notebook connecté"); return; }
+  if (code === "ok") {
+    const [matiere, quand] = demande.split(":").map(Number);
+    if (matiere && Date.now() - quand < DEMANDE) state.notebookMatiere = matiere;
+    toast("Gemini Notebook connecté");
+    return;
+  }
   const message = await appel(`/api/notebook/retour?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((d) => d.message, () => "");
   if (message) state.notebook = { message };
 }

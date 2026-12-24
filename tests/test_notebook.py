@@ -584,7 +584,7 @@ class ArretTest(AvecNotebooks):
 
     def test_erreurs_de_compte_ou_de_projet(self):
         for reponse, attendu in (((403, erreur(403, "SERVICE_DISABLED")), "Active l'API"),
-                                 ((404, erreur(404)), "Ouvre une fois notebook.google.com")):
+                                 ((404, erreur(404)), "Ouvre une fois Gemini Notebook")):
             with self.subTest(attendu=attendu):
                 self.faux.imposer("/v1/notebooks", *reponse)
                 etat = self.envoyer()
@@ -664,6 +664,25 @@ class AutoTest(AvecNotebooks):
         self.n.etat_cours(105, verifier=True)                  # 48 dans le notebook : il reste 2 places
         self.assertEqual(self.auto(), ["1", "59"])             # l'annale, puis le plus récent
         self.assertIsNone(self.auto(), "plein")
+
+    def test_juste_apres_la_creation_du_notebook(self):
+        self.envoyer("1")                       # crée le notebook ; la fenêtre n'a rien relu depuis
+        self.n.auto(105, True)
+        self.assertEqual(self.auto(), ["2"])
+
+    def test_la_creation_compte_les_documents_deja_la(self):
+        """L'envoi relit le notebook : les documents hors suivi qu'il y voit comptent dans les places."""
+        self.envoyer("1")
+        self.n.oublier(105)
+        self.n._client.sources = mock.Mock(wraps=self.n._client.sources)
+        vrai = self.n._client.creer
+        def creer(titre):
+            carnet = vrai(titre)
+            self.faux.carnets[carnet.split("/")[1]].append(source(99, "Ajouté à la main"))
+            return carnet
+        with mock.patch.object(self.n._client, "creer", creer):
+            self.envoyer("1")
+        self.assertEqual(self.n.etat_cours(105)["occupees"], 2)
 
     def test_pas_de_boucle_apres_un_echec(self):
         self.preparer()

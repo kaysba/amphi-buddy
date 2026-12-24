@@ -122,7 +122,7 @@ Quand plusieurs établissements seront proposés, l'assistant commencera par une
 
 ## Réglages
 
-Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans la barre du bas sur téléphone). Chaque changement est enregistré tout de suite.
+Tout se change dans la page **Réglages** (en bas de la barre latérale, ou la roue crantée en haut à droite sur téléphone). Chaque changement est enregistré tout de suite.
 
 - **Compte** : établissement, identifiant, prénom, **Se déconnecter**. Quand plusieurs établissements existeront, **Changer…** efface tout (session et réglages, car le lien ADE et la session ne valent que pour l'établissement) puis relance l'assistant.
 - **Emploi du temps** : ton lien ADE, affiché masqué (`…anonymous_cal.jsp?data=3eee…0aeeb`) car il contient un jeton personnel. **Changer** le vérifie de la même façon que l'assistant.
@@ -183,11 +183,12 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 - **Aujourd'hui** : cours en cours ou à venir, frise de la journée, prochains devoirs à rendre (puis les retards qu'on peut encore déposer), derniers mails.
 - **Depuis ta dernière visite** : en haut d'Aujourd'hui, ce qui a changé depuis la dernière fois : salle, cours ajouté, annulé ou déplacé (14 prochains jours), nouvelle note (sans sa valeur), devoir, date limite, document. Un clic mène au bon endroit ; **C'est vu** vide le bloc, et chaque ligne s'efface au bout de 7 jours. À la toute première visite, il n'y a rien à comparer : le bloc n'apparaît pas.
-- **Préparer un DS** : depuis la carte « DS à venir » ou la bulle d'un DS dans le planning. Le compte à rebours et les séances qu'il te reste, les documents du cours à cocher au fur et à mesure (annales d'abord), et un curseur qui montre ce que ta note changerait dans la matière et dans chaque UE. Les cases « Revu » restent sur ton ordinateur ; rien n'est envoyé.
+- **Préparer un DS** : depuis l'onglet Révision, la carte « DS à venir » ou la bulle d'un DS dans le planning. Le compte à rebours et les séances qu'il te reste, les documents du cours à cocher au fur et à mesure (annales d'abord), et un curseur qui montre ce que ta note changerait dans la matière et dans chaque UE. Les cases « Revu » restent sur ton ordinateur ; rien n'est envoyé.
 - **Réviser avec mon IA** : sur la page d'un DS. Choisis un quiz, une fiche, un DS blanc ou une explication, coche les documents : l'application les télécharge dans un dossier, copie une consigne que tu peux modifier, et ouvre le dossier. Tu glisses les fichiers dans l'IA que tu utilises déjà (ChatGPT, Claude, Gemini, Le Chat…) et tu colles la consigne. L'application n'appelle aucune IA et ne lui envoie rien. L'IA peut se tromper, et ces documents appartiennent à tes profs : ne les publie pas.
 - **Réviser dans mon notebook** : sur la page d'un DS, si la matière a un notebook. Voir [Gemini Notebook](#gemini-notebook-facultatif).
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
+- **Révision** : tes prochains DS avec, pour chacun, un seul bouton (**Réviser** si la matière a un notebook, sinon **Préparer**) et, avec [Gemini Notebook](#gemini-notebook-facultatif), une ligne par matière : ce qui reste à envoyer et de quoi réviser.
 - **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
 - **Notes** : moyenne, rang et UE du semestre (par UE ou par matière, avec toutes les évaluations). Les nouvelles notes sont signalées pendant 7 jours, ou jusqu'à ce que tu ouvres la page.
 - **Mails** : 25 derniers mails de la boîte de réception.
@@ -214,16 +215,18 @@ Il te faut **ton propre projet Google Cloud** : il est gratuit, et tu n'as pas �
    ```
 
    Sur macOS et Linux, remplace `py` par `python3`. Avec l'application Windows, dans son dossier : `.\amphi-buddy.exe --client-google "C:\chemin\vers\client_secret….json"` (elle n'affiche rien quand c'est réussi, et une page d'erreur sinon). Tu peux ensuite supprimer le fichier téléchargé.
-6. Recharge Amphi Buddy, puis **Réglages → Gemini Notebook → Connecter**.
+6. Recharge Amphi Buddy, puis **Révision → Connecter Google** (ou **Réglages → Gemini Notebook → Connecter**).
 
 Google peut retirer l'accès après environ six mois sans utilisation : reconnecte-toi.
 
 ### S'en servir
 
-- **Ressources**, sur une matière : **Créer mon notebook** ouvre la liste des documents. Coche (ou **Tout cocher**), puis **Envoyer**. L'envoi continue si tu fermes la fenêtre.
+- **Révision** ou **Ressources**, sur une matière : **Créer mon notebook** ouvre la liste des documents. Coche (ou **Tout cocher**), puis **Envoyer**. L'envoi continue si tu fermes la fenêtre. S'il a réussi, **Réviser** enchaîne sur la consigne.
+- Si Google n'est pas connecté, **Créer mon notebook** t'y emmène d'abord, puis la fenêtre de la matière s'ouvre au retour. Rien ne part sans que tu cliques sur **Envoyer**.
 - Quand le prof ajoute ou remplace un document, **Envoyer les nouveautés** le propose. Une version remplacée est envoyée à côté de l'ancienne, que tu retires toi-même dans Gemini Notebook.
 - **Envoyer tout seul les nouveaux documents** (dans la même fenêtre, désactivé au départ) : ils partent quand tu ouvres la matière dans Ressources ou la page d'un de ses DS, y compris ceux que tu avais décochés. Les documents modifiés ne partent jamais tout seuls.
-- **Page d'un DS** : **Réviser dans mon notebook** prépare un quiz, une fiche, un DS blanc ou une explication. La consigne est copiée et ton notebook s'ouvre : colle-la avec **Ctrl+V**.
+- **Révision** (**Réviser**, sur une matière ou un DS) ou **page d'un DS** (**Réviser dans mon notebook**) : l'application prépare un quiz, une fiche, un DS blanc ou une explication. La consigne est copiée et ton notebook s'ouvre : colle-la avec **Ctrl+V**.
+- Si Google refuse parce que tu n'as jamais ouvert Gemini Notebook, ou parce que l'API n'est pas activée, la fenêtre propose d'y aller, puis **Réessayer**.
 - Si tu supprimes un notebook chez Google, Amphi Buddy le signale et te propose d'en créer un nouveau. Il ne l'oublie jamais sans te demander.
 
 ### Ce qui part chez Google

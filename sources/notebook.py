@@ -53,6 +53,7 @@ class _Envoi:
         self.arret, self.cause = threading.Event(), "annule"
         self.envoyes, self.incertains, self.pannes = set(), set(), 0
         self.auto = False               # parti tout seul : un échec ne sera pas retenté
+        self.aide = ""                  # ce que Google demande de faire ailleurs : voir nb.ActionRequise
 
     def verifier_arret(self):
         if self.arret.is_set():
@@ -113,22 +114,42 @@ class Notebooks:
         compte = self._compte()
         panne = self._verifier(compte, ident) if verifier else None
         fiche = self._fiche(compte, ident)
+        docs, situation = self._situation(cours, compte, fiche)
+        choisis = coches(docs, situation["occupees"])
+        return {
+            "connecte": self._client.connecte(), "titre": f"{cours['name']} (Amphi Buddy)", **situation,
+            "documents": [{**{k: d[k] for k in ("cle", "titre", "nom", "cat", "taille", "etat")},
+                           "raison": d["raison"] or RAISONS.get(d["etat"], ""), "coche": d["cle"] in choisis} for d in docs],
+            "anciens": [a["titre"] for a in fiche["anciens"]], "panne": panne, "envoi": self.envoi(),
+        }
+
+    def _situation(self, cours, compte, fiche):
+        """Ce qu'on sait d'un cours sans contacter Google : ses documents avec leur état, et ce qu'on en résume."""
         docs = documents_du_cours(cours)
         for d in docs:
             d["etat"] = etat_de(d, fiche)
-        occupees = self._occupees(compte, ident, fiche)
-        choisis = coches(docs, occupees)
         etats = [d["etat"] for d in docs]
-        return {
-            "connecte": self._client.connecte(), "titre": f"{cours['name']} (Amphi Buddy)",
+        return docs, {
             "lien": self._client.lien(fiche["notebook"]), "auto": fiche["auto"],
-            "documents": [{**{k: d[k] for k in ("cle", "titre", "nom", "cat", "taille", "etat")},
-                           "raison": d["raison"] or RAISONS.get(d["etat"], ""), "coche": d["cle"] in choisis} for d in docs],
-            "anciens": [a["titre"] for a in fiche["anciens"]], "occupees": occupees,
+            "occupees": self._occupees(compte, cours["id"], fiche),
             "compte": {"envoyes": etats.count("envoye"), "nouveaux": etats.count("nouveau"),
                        "modifies": etats.count("modifie")},
-            "panne": panne, "envoi": self.envoi(),
         }
+
+    def matieres(self):
+        """Une ligne par cours pour la page Révision, d'après le suivi (lu une seule fois) : Google n'est pas contacté."""
+        cours = self._cours()
+        compte = self._compte()
+        with self._verrou:
+            fiches = self._charger()["comptes"].get(compte, {})
+        lignes = []
+        for c in cours:
+            if c.get("error"):
+                lignes.append({"id": c["id"], "erreur": True})
+                continue
+            docs, situation = self._situation(c, compte, completer(fiches.get(str(c["id"]))))
+            lignes.append({"id": c["id"], "acceptes": sum(d["etat"] != "refuse" for d in docs), **situation})
+        return {"connecte": self._client.connecte(), "envoi": self.envoi(), "matieres": lignes}
 
     def _occupees(self, compte, ident, fiche):
         """Places prises dans le notebook : les documents suivis, et les autres vus à la dernière lecture."""
@@ -160,12 +181,15 @@ class Notebooks:
                 if fiche["notebook"] != notebook:
                     return
                 # Une vérification adopte, sans jamais abandonner : un envoi coupé peut n'apparaître que plus tard.
-                rapprocher(fiche, sources, garder=set(fiche["attente"]))
-                suivies = {e["source"] for e in [*fiche["documents"].values(), *fiche["anciens"]]}
-                self._en_plus[(compte, ident)] = sum(s.get("state") != "DELETING" and s.get("name") not in suivies
-                                                     for s in sources)
+                self._accorder(compte, ident, fiche, sources, garder=set(fiche["attente"]))
             self._modifier(compte, ident, accorder)
         return None
+
+    def _accorder(self, compte, ident, fiche, sources, garder=()):
+        """Accorde la fiche avec le notebook qu'on vient de lire, et compte les documents qu'on n'y suit pas."""
+        rapprocher(fiche, sources, garder=garder)
+        suivies = {e["source"] for e in [*fiche["documents"].values(), *fiche["anciens"]]}
+        self._en_plus[(compte, ident)] = sum(s.get("state") != "DELETING" and s.get("name") not in suivies for s in sources)
 
     # ── Réglages du cours ────────────────────────────────────
     def auto(self, ident, actif):
@@ -237,7 +261,7 @@ class Notebooks:
         documents = {cle: dict(d) for cle, d in job.documents.items()}
         return {"cours": job.ident, "etat": job.etat, "total": len(job.cles), "message": job.message,
                 "faits": sum(d["etat"] not in ("en_attente", "en_cours") for d in documents.values()),
-                "documents": documents}
+                "documents": documents, **({"aide": job.aide} if job.aide else {})}
 
     def annuler(self):
         with self._verrou:
@@ -275,6 +299,7 @@ class Notebooks:
         except nb.Introuvable:
             etat, message = "introuvable", MESSAGES["introuvable"]
         except SourceError as e:
+            job.aide = getattr(e, "aide", "")
             expiree = str(e) == "SESSION_EXPIRED"
             etat, message = ("session", MESSAGES["session"]) if expiree else ("panne", str(e))
         except Exception:  # noqa: BLE001 — disque plein, bogue : le journal garde le détail
@@ -319,7 +344,7 @@ class Notebooks:
             notebook = self._google(job, self._client.creer, job.titre, sans_delai=("limite", CREATION_REFUSEE))
             self._noter(job, lambda f: f.update(notebook=notebook))
         sources = self._google(job, self._client.sources, notebook)
-        self._noter(job, lambda f: rapprocher(f, sources))
+        self._noter(job, lambda f: self._accorder(job.compte, job.ident, f, sources))
         pris = {cle_titre(s.get("displayName")) for s in sources}
         for cle in job.cles:
             job.verifier_arret()
@@ -348,8 +373,8 @@ class Notebooks:
                 return self._echec(job, cle, str(e))
             try:
                 source = self._televerser(job, notebook, cle, entree, doc["mime"], fichier, taille)
-            except (nb.NonConnecte, nb.Introuvable):
-                raise
+            except (nb.NonConnecte, nb.Introuvable, nb.ActionRequise):
+                raise                               # les documents suivants n'iraient pas mieux
             except ServiceIndisponible as e:        # coupure : reçu ou non, seule la liste le dit
                 pris.add(cle_titre(titre))
                 if not self._retrouver(job, notebook, cle):

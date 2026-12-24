@@ -12,12 +12,18 @@ const ETATS = {
   echec: "Google n'a pas pu le lire", retire: "Retiré de ton notebook", en_attente: "En attente", en_cours: "Envoi…",
 };
 const TROP = "Gemini Notebook accepte 50 documents en gratuit, 100 avec l'offre Plus.";
+// Refus qui demande une action ailleurs : le serveur donne la clé, les adresses sont ici.
+const AIDES = {
+  ouvrir: ["Ouvrir Gemini Notebook", "https://notebook.google.com"],
+  activer: ["Activer dans Google Cloud", "https://console.cloud.google.com/apis/library/notebook.googleapis.com"],
+};
 
 const s = (n) => (n > 1 ? "s" : "");
 const pl = (n, mot) => `${n} ${mot}${s(n)}`;
 const envoyable = (x) => x.etat !== "refuse" && x.etat !== "envoye" && x.etat !== "traitement";   // le serveur saute ceux déjà là
 const bouton = (action, texte, classe = "btn") => `<button class="${classe}" type="button" data-nbk="${action}">${texte}</button>`;
-export const ouvrirCarnet = (lien) => `<a class="btn" href="${esc(lien)}" target="_blank" rel="noopener noreferrer">${icon("external")}Ouvrir mon notebook</a>`;
+const dehors = (adresse, texte) => `<a class="btn" href="${esc(adresse)}" target="_blank" rel="noopener noreferrer">${icon("external")}${texte}</a>`;
+export const ouvrirCarnet = (lien) => dehors(lien, "Ouvrir mon notebook");
 const anciens = (d) => (d.anciens.length ? `<p class="nbk-note">Retire l'ancienne version dans Gemini Notebook : ${d.anciens.map((t) => esc(t)).join(", ")}</p>` : "");
 
 /* ── La ligne et le bloc de la page DS ─────────────────── */
@@ -33,9 +39,10 @@ function nouveautes({ compte: { nouveaux, modifies } }) {
 export function ligneHTML(d, ident, { perdu = false, message = "" } = {}) {
   const acceptes = d.documents.filter((x) => x.etat !== "refuse").length;
   if (!acceptes) return "";
-  if (!d.connecte) return enLigne("Révise cette matière avec Gemini Notebook.", bouton("connecter", "Connecter"), message);
+  const aCreer = (erreur) => enLigne(`${pl(acceptes, "document")} ${acceptes > 1 ? "peuvent" : "peut"} aller dans Gemini Notebook.`, bouton("creer", "Créer mon notebook"), erreur);
+  if (!d.connecte) return d.lien ? enLigne("Révise cette matière avec Gemini Notebook.", bouton("connecter", "Connecter"), message) : aCreer(message);
   if (enRoute(d.envoi, ident)) return suivreEnvoi(d.envoi);
-  if (!d.lien) return enLigne(`${pl(acceptes, "document")} ${acceptes > 1 ? "peuvent" : "peut"} aller dans Gemini Notebook.`, bouton("creer", "Créer mon notebook"));
+  if (!d.lien) return aCreer();
   if (perdu) return disparu();
   const quoi = nouveautes(d);
   if (quoi) return enLigne(quoi, ouvrirCarnet(d.lien) + bouton("envoyer", "Envoyer les nouveautés"));
@@ -151,9 +158,10 @@ export function finHTML(d, envoi) {
   const echecs = docs.filter((x) => x.etat === "echec"), fini = envoi.etat === "fini";
   const bilan = [prets ? `${pl(prets, "document")} prêt${s(prets)}.` : "", encore ? `Google en prépare encore ${encore}.` : ""].filter(Boolean).join(" ")
     || (fini && !echecs.length ? "Rien de nouveau à envoyer." : "");
-  const suite = fini ? (echecs.length ? SUITES.panne : null) : SUITES[envoi.etat];
+  const suite = fini ? (echecs.length ? SUITES.panne : d.lien ? ["reviser", "Réviser"] : null) : SUITES[envoi.etat];
+  const aide = AIDES[envoi.aide];
   return {
-    corps: `${fini ? "" : `<div class="err">${esc(envoi.message)}</div>`}${bilan ? `<p class="nbk-bilan">${bilan}</p>` : ""}
+    corps: `${fini ? "" : `<div class="err">${esc(envoi.message)}${aide ? `<p>${dehors(aide[1], aide[0])}</p>` : ""}</div>`}${bilan ? `<p class="nbk-bilan">${bilan}</p>` : ""}
       ${echecs.length ? `<ul class="nbk-echecs">${echecs.map((x) => `<li>${esc(x.titre)} : ${esc(x.raison || "échec")}</li>`).join("")}</ul>` : ""}
       ${anciens(d)}
       ${d.lien ? `<p>${ouvrirCarnet(d.lien)}</p><p class="rev-petit">Page introuvable ? Choisis le bon compte Google en haut à droite.</p>` : ""}`,

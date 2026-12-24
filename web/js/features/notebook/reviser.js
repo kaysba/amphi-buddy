@@ -26,16 +26,17 @@ const fenetreHTML = (cours, ds, lien) => `<header class="modal-head"><div><h2 id
     <button class="btn primary" type="button" id="nbkr-copier" data-nbk="copier">Copier et ouvrir mon notebook</button></footer>`;
 
 /* cours : la matière Moodle ; ds : { title, s, e } du créneau, ou rien (la consigne ne parle alors d'aucun DS). */
-export async function ouvrirRevisionNotebook(cours, { ds = null, ouvrir = openModal, copier = copierTexte, onglet = ouvrirOnglet } = {}) {
+export async function ouvrirRevisionNotebook(cours, { ds = null, ouvrir = openModal, copier = copierTexte, onglet = ouvrirOnglet, fermee } = {}) {
   const d = connu(cours.id) || await lire(cours.id);
   if (!d?.lien || ouverte?.isConnected) return;
   const st = { type: "quiz", notion: "", modifiee: false };
-  const { box, close } = ouvrir({ id: "notebook-reviser", className: "nbk nbkr", labelledBy: "nbkr-titre", html: fenetreHTML(cours, ds, d.lien) });
+  const { box, close } = ouvrir({ id: "notebook-reviser", className: "nbk nbkr", labelledBy: "nbkr-titre", html: fenetreHTML(cours, ds, d.lien), onClose: fermee });
   ouverte = box;
   const zone = (selecteur) => box.querySelector(selecteur);
   const consigne = () => construireConsigne({
     type: st.type, matiere: cours.name, titre: ds?.title, debut: ds?.s, fin: ds?.e, notion: st.notion, support: "notebook",
-    documents: d.documents.filter((x) => x.etat === "envoye").map((x) => ({ annales: x.cat === "Examen" })),
+    // Modifié : l'ancienne version est toujours dans le notebook.
+    documents: d.documents.filter((x) => x.etat === "envoye" || x.etat === "modifie").map((x) => ({ annales: x.cat === "Examen" })),
   });
 
   // La consigne suit les choix, jusqu'à ce que l'étudiant y touche : son texte n'est jamais remplacé sans qu'il le demande.

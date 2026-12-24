@@ -101,7 +101,7 @@ class LigneTest(Front):
             const douze = Array.from({ length: 12 }, (_, i) => doc(String(i), "envoye"));
             const l = (v, o) => V.ligneHTML(v, 105, o);
             dire({
-              deconnecte: l(vue([doc("1")], { connecte: false })),
+              deconnecte: l(vue([doc("1")], { connecte: false, lien: "about:blank" })),
               sans: l(vue(Array.from({ length: 12 }, (_, i) => doc(String(i))))),
               un: l(vue([doc("1"), doc("2", "refuse")])),
               ajour: l(vue(douze, { lien: "https://notebook.google.com/notebook/nb-1", occupees: 12 })),

@@ -25,7 +25,7 @@ const MONTREES = 3;   // séances citées avant « puis N autres »
 
 function message(titre, texte, avant = "") {
   main.innerHTML = `<header class="head"><div><h1>${titre}</h1><p>${texte}</p></div></header>${avant}
-    <p><a class="btn primary" href="#/">Retour à l'accueil</a></p>`;
+    <p><a class="btn primary" href="#/revision">Retour à Révision</a></p>`;
 }
 const passe = () => message("Ce DS est passé", "Ta note apparaîtra dans la page Notes quand elle sera publiée.");
 const introuvable = (avant) => message("DS introuvable", "Il n'est plus dans ton emploi du temps à cette heure : il a peut-être été déplacé ou annulé.", avant);
@@ -109,7 +109,7 @@ export function viewDS() {
 
   const bloc = (id, titre, lien = "", avant = "") => `<section class="ds-bloc" aria-labelledby="ds-t-${id}"><div class="h2"><h2 id="ds-t-${id}">${titre}</h2>${lien}</div>${avant}<div id="ds-${id}">${skel(4)}</div></section>`;
   main.innerHTML = `<div class="ds-page">
-    <a class="btn ghost ds-retour" href="#/">${icon("left")}Aujourd'hui</a>
+    <a class="btn ghost ds-retour" href="#/revision">${icon("left")}Révision</a>
     <header id="ds-tete"></header>
     <div class="ds-cols">
       ${bloc("docs", "À réviser", '<span id="ds-lien"></span>', '<div class="ds-ia"><span id="ds-nb"></span><button class="btn primary" type="button" id="ds-ia">Réviser avec mon IA</button></div>')}

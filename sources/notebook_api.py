@@ -66,6 +66,25 @@ class LimiteAtteinte(SourceError):
         self.delai = delai
 
 
+class ActionRequise(SourceError):
+    """Refus qui demande une action ailleurs : `aide` dit à la page laquelle proposer (les adresses sont chez elle)."""
+    aide = ""
+
+
+class JamaisOuvert(ActionRequise):
+    aide = "ouvrir"
+
+    def __init__(self):
+        super().__init__("Ouvre une fois Gemini Notebook, puis réessaie.")
+
+
+class ApiDesactivee(ActionRequise):
+    aide = "activer"
+
+    def __init__(self):
+        super().__init__("Active l'API Gemini Notebook dans ton projet Google Cloud.")
+
+
 class RefusGoogle(SourceError):
     """Connexion non aboutie. `refus` est une clé de REFUS."""
 
@@ -147,7 +166,7 @@ def _erreur(statut, brut, sur_un_notebook):
     if statut == 403:
         raisons = [d.get("reason") for d in details]
         if "SERVICE_DISABLED" in raisons:
-            return SourceError("Active l'API Gemini Notebook dans ton projet Google Cloud.")
+            return ApiDesactivee()
         if "WORKSPACE_ACCOUNT_NOT_SUPPORTED" in raisons:
             return SourceError("Il faut un compte Google personnel.")
         if "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in raisons:
@@ -155,7 +174,7 @@ def _erreur(statut, brut, sur_un_notebook):
     if statut in (403, 404) and sur_un_notebook:
         return Introuvable()
     if statut == 404:                  # à la création : compte qui n'a jamais ouvert Gemini Notebook
-        return SourceError("Ouvre une fois notebook.google.com, puis recommence.")
+        return JamaisOuvert()
     return SourceError(f"Gemini Notebook a refusé la demande (erreur {statut}).")
 
 

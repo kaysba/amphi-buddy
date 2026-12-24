@@ -3,11 +3,13 @@
 import { api, appel, dropStore, postJSON, store } from "../../core/api.js";
 
 export const CLE_RETOUR = "amphi.notebook.retour";      // où l'on était avant de partir chez Google
+export const CLE_MATIERE = "amphi.notebook.matiere";   // ce que « Créer mon notebook » demandait : « identifiant:heure »
 export const GARDE = 60000;
 export const RYTHME = 1000;                             // entre deux nouvelles d'un envoi
 // intervalle : jamais deux vérifications d'une matière plus rapprochées. suiviAuto : sans fenêtre ouverte, un envoi
 // automatique se relit vite. Les tests raccourcissent les deux.
-export const reglages = { intervalle: 10000, suiviAuto: 3000 };
+// revision : la page Révision ne revérifie pas une matière avant une minute.
+export const reglages = { intervalle: 10000, suiviAuto: 3000, revision: 60000 };
 const ECHECS_MAX = 5;
 
 const adresse = (id) => `/api/notebook/cours?id=${id}`;
@@ -66,7 +68,7 @@ export function verifier(id) {
 }
 
 // Temps à laisser passer avant de revérifier ; 0 : maintenant.
-export const attente = (id) => Math.max(0, (verifie.get(id)?.quand || -Infinity) + reglages.intervalle - Date.now()) || 0;
+export const attente = (id, ecart = reglages.intervalle) => Math.max(0, (verifie.get(id)?.quand || -Infinity) + ecart - Date.now()) || 0;
 export const vientDEtreVerifie = (id) => !!verifie.get(id)?.propre && attente(id) > 0;
 
 // En arrière-plan : seulement si un notebook existe, Google connecté, aucun envoi, et pas trop tôt.
@@ -131,9 +133,13 @@ export function oublierTout() {
   dropStore("/api/notebook/");
 }
 
-export async function connecter(retour) {
+// `matiere` : celle dont la fenêtre d'envoi devra s'ouvrir au retour. Sans elle, une ancienne demande abandonnée s'efface.
+export async function connecter(retour, matiere) {
   const { url } = await postJSON("/api/notebook/connexion");
-  try { sessionStorage.setItem(CLE_RETOUR, retour); } catch { /* sans stockage : retour sur Réglages */ }
+  try {
+    sessionStorage.setItem(CLE_RETOUR, retour);
+    if (matiere) sessionStorage.setItem(CLE_MATIERE, `${matiere}:${Date.now()}`); else sessionStorage.removeItem(CLE_MATIERE);
+  } catch { /* sans stockage : retour sur Réglages */ }
   location.assign(url);                                 // même onglet : Google renvoie ensuite vers l'appli
 }
 

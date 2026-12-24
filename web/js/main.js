@@ -13,6 +13,7 @@ import { closeModal } from "./core/modal.js";
 import { avertirMiseAJour } from "./features/appli/bureau.js";
 import { installAdeClicks } from "./features/ade/modale.js";
 import { installDepotClicks, reprendreDepot, suspendreDepot } from "./features/depot/panel.js";
+import { ouvrirDemandee } from "./features/notebook/entree.js";
 import { retourNotebook } from "./features/notebook/reglages.js";
 import { newEvals, notesData } from "./features/notes/data.js";
 import { showLogin } from "./views/login.js";
@@ -59,6 +60,7 @@ function demarrer() {
   if (assistantInterrompu()) { reprendreAssistant(); return; }
   start();
   reprendreDepot();
+  ouvrirDemandee();                 // « Créer mon notebook » avant la connexion à Google
 }
 
 // Session expirée : on redemande la connexion. Un dépôt en cours est mis de côté, puis sa fenêtre fermée.

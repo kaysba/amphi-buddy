@@ -476,7 +476,7 @@ class RequetesTest(AvecGoogle):
     def test_a_la_creation_rien_n_est_introuvable(self):
         e = self.leve(404, appel=lambda: self.g.creer("x"))
         self.assertNotIsInstance(e, nb.Introuvable)
-        self.assertEqual(str(e), "Ouvre une fois notebook.google.com, puis recommence.")
+        self.assertEqual(str(e), "Ouvre une fois Gemini Notebook, puis réessaie.")
         e = self.leve(403, erreur(403), appel=lambda: self.g.creer("x"))
         self.assertNotIsInstance(e, nb.Introuvable)
         self.assertIn("403", str(e))

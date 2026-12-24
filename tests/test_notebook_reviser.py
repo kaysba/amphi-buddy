@@ -144,6 +144,15 @@ class ReviserTest(Front):
         """)
         self.assertIn("Je n'ai pas d'annales", r)
 
+    def test_une_annale_modifiee_est_toujours_dans_le_notebook(self):
+        r = self.node("""
+            docs = [doc("1", "modifie", { cat: "Examen" }), doc("2", "envoye")];
+            const { f, texte } = await reviser();
+            f.saisir({ name: "nbkr-type", value: "blanc" });
+            dire(texte());
+        """)
+        self.assertIn("style des annales du notebook", r)
+
     def test_sans_ds(self):
         r = self.node("""
             const { f, texte, html } = await reviser({ ds: null });

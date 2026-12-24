@@ -1,0 +1,42 @@
+/* ── Révision ──
+   La connexion à Google, les prochains DS et mes matières : une colonne, une ligne par sujet, ses boutons à droite. */
+.revision { max-width: var(--read); }
+.revision > section { margin-bottom: var(--s12); }
+.revision p { margin: 0; }
+
+.revision .rv-connexion { padding: var(--s6) var(--s4); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.rv-connexion h2 { margin: 0 0 var(--s3); font-size: var(--fs-lg); font-weight: 500; letter-spacing: -0.015em; }
+.rv-etapes { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); margin: 0 0 var(--s4); padding: 0; list-style: none; counter-reset: etape; font-size: var(--fs-sm); color: var(--ink-2); }
+.rv-etapes li { display: flex; align-items: center; gap: var(--s2); counter-increment: etape; }
+.rv-etapes li::before { content: counter(etape); display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--field); border-radius: 50%; font-size: var(--fs-xs); }
+.rv-connexion .rv-petit { margin-bottom: var(--s3); }
+
+.rv-petit { font-size: var(--fs-sm); color: var(--muted); }
+
+.rv-lignes { margin: 0; padding: 0; list-style: none; }
+.rv-lignes > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s4); row-gap: var(--s1); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.rv-quoi { min-width: 0; overflow-wrap: anywhere; }
+.rv-nom { font-weight: 500; }
+.rv-nom::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--s2); border-radius: 50%; background: var(--sc); }
+a.rv-nom:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rv-actions { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; }
+.rv-rebours.soon { color: var(--orange-ink); font-weight: 500; }
+.rv-rebours.late { color: var(--red); font-weight: 500; }
+.rv-plus { margin-top: var(--s2); }
+
+/* Une matière : son nom, son état dessous, les boutons en face des deux. */
+.rv-lignes > .rv-matiere .rv-quoi { grid-area: 1 / 1; align-self: end; }
+.rv-etat { display: contents; }
+.rv-etat p { grid-area: 2 / 1; align-self: start; font-size: var(--fs-sm); color: var(--muted); }
+.rv-etat .rv-actions { grid-area: 1 / 2 / span 2; }
+
+.rv-sans { border-top: 1px solid var(--line); }
+.rv-sans summary { min-height: 44px; padding: var(--s3) 0; font-size: var(--fs-sm); color: var(--muted); cursor: pointer; }
+
+@media (max-width: 599px) {
+  .rv-lignes > li { grid-template-columns: minmax(0, 1fr); }
+  .rv-etat p { grid-area: auto; }
+  .rv-lignes > .rv-matiere .rv-quoi, .rv-etat .rv-actions { grid-area: auto; }
+  .rv-actions { justify-content: flex-start; }
+  .rv-actions:empty { display: none; }
+}

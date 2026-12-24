@@ -5,6 +5,7 @@ import { emit } from "../../core/events.js";
 import { confirmModal, openModal } from "../../core/modal.js";
 import { ecranChoix } from "./choix.js";
 import { RYTHME, aVoir, arreter, connecter, envoyer, noterEnvoi, oublier, perdu, relire, suivre, verifier, vientDEtreVerifie } from "./donnees.js";
+import { ouvrirRevisionNotebook } from "./reviser.js";
 import { avance, cadreHTML, chargementHTML, connexionHTML, envoiHTML, erreurHTML, finHTML, introuvableHTML, libelle, lignesEnvoi } from "./vues.js";
 
 const EXPIREE = "Ta session a expiré. Reconnecte-toi.";
@@ -23,7 +24,8 @@ export async function recreer(id, confirmer = confirmModal) {
   return oui;
 }
 
-export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModal, delai = RYTHME, fermee } = {}) {
+// `ds()` : le créneau d'où l'on vient, pour la consigne ; `retour` : où revenir après une connexion à Google.
+export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModal, delai = RYTHME, fermee, ds, retour = lienRessources(cours, "") } = {}) {
   if (ouverte?.isConnected) return;
   const st = { d: null, envoi: null, lignes: [], stop: null, palier: 0, occupe: false };
   const { box, close } = ouvrir({ id: "notebook", className: "nbk", labelledBy: "nbk-titre", html: cadreHTML(), onClose: () => {
@@ -159,7 +161,8 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
         echec(e);
       }
     },
-    connecter: () => connecter(lienRessources(cours, "")).catch((e) => echec(e)),
+    connecter: () => connecter(retour, cours.id).catch((e) => echec(e)),
+    reviser: () => { close(); ouvrirRevisionNotebook(cours, { ds: ds?.(), ouvrir, fermee }).catch((e) => toast(e.message, 8000)); },
     reconnecter: () => { close(); emit("auth-required", "Ta session Moodle a expiré. Reconnecte-toi."); },
     nouveau: async () => {
       try { if (!(await recreer(cours.id, confirmer)) || !box.isConnected) return; } catch (e) { echec(e); return; }

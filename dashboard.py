@@ -728,6 +728,11 @@ def api_notebook_cours(q, _force):
     return notebooks.etat_cours(_cours_demande(q.get("id", [""])[0]), q.get("verifier", ["0"])[0] == "1")
 
 
+def api_notebook_matieres(_q, _force):
+    _exiger_google()
+    return notebooks.matieres()
+
+
 def api_notebook_envoi(_q, _force):
     _exiger_google()
     return {"envoi": notebooks.envoi()}
@@ -793,6 +798,7 @@ ROUTES = {
     "/api/assignments": api_assignments,
     "/api/mails": api_mails,
     "/api/notebook/cours": api_notebook_cours,
+    "/api/notebook/matieres": api_notebook_matieres,
     "/api/notebook/envoi": api_notebook_envoi,
 }
 if MODE_NOTEBOOK:
