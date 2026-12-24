@@ -4,8 +4,9 @@ import { appel, postJSON, refreshMe, toast } from "../../core/api.js";
 import { esc } from "../../core/dom.js";
 import { emit } from "../../core/events.js";
 import { state } from "../../core/state.js";
+import { CLE_RETOUR, connecter, oublierTout } from "./donnees.js";
 
-export const CLE_RETOUR = "amphi.notebook.retour";      // où l'on était avant de partir chez Google
+export { CLE_RETOUR };
 const PERMISSIONS = "https://myaccount.google.com/permissions";
 
 // `etat` : pourquoi la dernière connexion ou déconnexion n'a pas abouti ({ message, lien }), ou rien.
@@ -25,15 +26,12 @@ const echec = (e) => {
 
 export function bindNotebook(root, redessiner) {
   root.querySelector("#nb-connecter")?.addEventListener("click", async () => {
-    try {
-      const { url } = await postJSON("/api/notebook/connexion");
-      try { sessionStorage.setItem(CLE_RETOUR, location.hash); } catch { /* sans stockage : retour sur Réglages */ }
-      location.assign(url);                             // même onglet : Google renvoie ensuite vers l'appli
-    } catch (e) { echec(e); }
+    try { await connecter(location.hash); } catch (e) { echec(e); }
   });
   root.querySelector("#nb-deconnecter")?.addEventListener("click", async () => {
     try {
       const r = await postJSON("/api/notebook/deconnexion");
+      oublierTout();
       state.notebook = r.revoque ? null : { message: "Déconnecté ici, mais Google n'a pas confirmé le retrait de l'accès.", lien: true };
       await refreshMe();
       if (r.revoque) toast("Gemini Notebook déconnecté");

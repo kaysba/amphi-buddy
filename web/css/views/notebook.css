@@ -1,0 +1,35 @@
+/* ── Gemini Notebook depuis Ressources ──
+   La ligne sous le titre d'une matière, et la fenêtre d'envoi (documents : classes .rev-docs et .rev-doc de reviser.css). */
+.nbk-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); padding: var(--s2) var(--s2) var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.nbk-ligne p { margin: 0; }
+.nbk-ligne .check { flex-basis: 100%; }
+.nbk-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+.modal.nbk { width: min(640px, 100%); max-height: min(92vh, 800px); }
+.nbk h2:focus { outline: none; }                     /* le focus y est posé à chaque écran, sans que ce soit un bouton */
+.nbk .modal-form { display: flex; flex-direction: column; gap: var(--s4); min-height: 0; }
+.nbk .modal-form > p { margin: 0; }
+.nbk .rev-docs { flex: none; max-height: none; margin: 0; overflow: visible; }   /* un seul défilement : la fenêtre */
+.nbk .err p { margin-top: var(--s2); }
+.nbk-note { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.nbk-bilan { font-size: var(--fs-md); font-weight: 500; }
+.nbk-avance { font-weight: 500; }
+.nbk progress { width: 100%; flex: none; accent-color: var(--blue); }
+.nbk-liste, .nbk-echecs { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.nbk-liste li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.nbk-liste li > span:first-child { min-width: 0; }
+.nbk-echecs { display: grid; gap: var(--s1); color: var(--err-ink); }
+.nbk-erreur { margin: 0 var(--s6) var(--s4); }
+.nbk .modal-foot { align-items: center; }
+.nbk-compte { flex: 1; min-width: 160px; }
+
+@media (max-width: 759px) {
+  .modal-back:has(.nbk) { padding: 0; align-items: end; }
+  .modal.nbk { width: 100%; max-height: 94vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .nbk .modal-head, .nbk .modal-form, .nbk .modal-foot { padding-inline: var(--s4); }
+  .nbk-ligne { padding: var(--s3) var(--s4); }
+  .nbk-erreur { margin-inline: var(--s4); }
+  .nbk .rev-doc { min-height: 36px; }
+  .nbk-compte { flex-basis: 100%; }
+  .nbk-compte:empty { display: none; }
+}
