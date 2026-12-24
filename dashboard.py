@@ -9,6 +9,7 @@ Essai  :  python3 dashboard.py --demo           (données fictives)
           python3 dashboard.py --demo --panne notes      (un service en panne : notes, moodle, ade ou mail ;
                                                           notes:20 = la panne commence après 20 s)
           python3 dashboard.py --demo --interdit remise  (ce que Moodle refuse : envoi, brouillon ou remise)
+          python3 dashboard.py --demo --notebook         (Gemini Notebook simulé, sans compte Google)
 Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (crée le raccourci du bureau et du menu),
           --check-moodle (affiche ce que Moodle autorise pour le dépôt, sans rien envoyer), --version,
           --client-google "CHEMIN" (enregistre l'identifiant de ton projet Google Cloud, pour Gemini Notebook).
@@ -45,12 +46,13 @@ from sources import __version__, alerte  # noqa: E402  (alerte : aucune dépenda
 
 DEMO = "--demo" in sys.argv
 DEMO_SETUP = DEMO and "--setup" in sys.argv   # démo de l'assistant de premier lancement
+MODE_NOTEBOOK = DEMO and "--notebook" in sys.argv   # Gemini Notebook simulé : voir sources/demo_notebook.py
 CHECK_MOODLE = "--check-moodle" in sys.argv    # affiche ce que Moodle autorise, puis s'arrête
 LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas importé par les tests)
 
 try:
-    from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal,  # noqa: E402
-                         notebook_api, pannes, raccourci, revisions, settings)
+    from sources import (appli, calendrier, chemins, common, demo, demo_notebook, diagnostic, etablissements,  # noqa: E402
+                         journal, notebook_api, pannes, raccourci, revisions, settings)
     from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET, sans_dates  # noqa: E402
     from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
                                 TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
@@ -58,6 +60,7 @@ try:
     from sources.defaults import DEFAULTS  # noqa: E402
     from sources.journal import LOG  # noqa: E402
     from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
+    from sources.notebook import Notebooks  # noqa: E402
     from sources.notebook_api import Google, NonConnecte, RefusGoogle  # noqa: E402
     from sources.notes import Notes  # noqa: E402
     from sources.outlook import REFUS, Outlook, RefusOutlook, classer_refus  # noqa: E402
@@ -141,8 +144,11 @@ moodle = Moodle(sso_session)
 notes = Notes(sso_session)
 ade = ADE()
 outlook = Outlook(mail_address)
-google = Google()
 cache = TTLCache()
+# Gemini Notebook : la vraie API, ou en démo un faux client et son suivi en mémoire. Les fonctions sont lues à l'appel.
+google, _suivi_demo = demo_notebook.preparer() if MODE_NOTEBOOK else (Google(), {})
+notebooks = Notebooks(google, lambda: api_resources(None, False)["courses"],
+                      lambda url: (demo.lire_fichier if DEMO else moodle.lire_fichier)(url), lambda: _compte(), **_suivi_demo)
 
 
 REMEMBER_FILE = "remember.json"
@@ -264,11 +270,13 @@ def api_logout():
     moodle.set_credentials("", "")
     outlook.oublier_demandes()
     google.oublier_demandes()   # avant d'effacer les jetons : rien en cours ne les réécrit
+    notebooks.couper("session")  # l'envoi s'arrête et n'écrit plus rien (le suivi, lui, reste)
     notes.forget()          # mot de passe et cookies de la passerelle
     sso_session.jar.clear()
     DEMO_STATE["mail"] = not DEMO_SETUP
-    for name in SESSION_FILES:
-        delete_secret(name)
+    if not DEMO:            # en démo, le dossier de données est le vrai : ses jetons ne sont pas à elle
+        for name in SESSION_FILES:
+            delete_secret(name)
     cache.clear()           # y compris les dernières données gardées pour les pannes
     pannes.oublier()
     return {"ok": True}
@@ -522,7 +530,7 @@ def api_me(_q):
     if logged_in():
         me["settings"] = _settings_publics()
         me["reperes"] = _reperes()
-        if _google_disponible():      # sans identifiant Google, la page ne voit rien
+        if _notebook_actif():         # sans identifiant Google, la page ne voit rien
             me["notebook"] = {"connecte": google.connecte()}
     return me
 
@@ -665,8 +673,13 @@ def _google_disponible():
     return not DEMO and google.disponible()
 
 
+def _notebook_actif():
+    """Identifiant Google enregistré, ou le faux client de la démo."""
+    return MODE_NOTEBOOK or _google_disponible()
+
+
 def _exiger_google():
-    if not _google_disponible():
+    if not _notebook_actif():
         err = SourceError("Gemini Notebook n'est pas configuré.")
         err.status = 404
         raise err
@@ -694,7 +707,53 @@ def api_notebook_connexion(_payload):
 
 def api_notebook_deconnexion(_payload):
     _exiger_google()
+    notebooks.couper("deconnecte")
     return {"ok": True, "revoque": google.deconnecter()}
+
+
+def _compte():
+    """Empreinte du compte connecté : le suivi des notebooks est rangé par compte."""
+    return _reperes()["compte"]
+
+
+def _cours_demande(valeur):
+    """Identifiant de cours venu de la page ; None (cours inconnu) si ce n'en est pas un."""
+    if isinstance(valeur, str) and valeur.isascii() and valeur.isdigit():
+        return int(valeur)
+    return valeur if isinstance(valeur, int) and not isinstance(valeur, bool) else None
+
+
+def api_notebook_cours(q, _force):
+    _exiger_google()
+    return notebooks.etat_cours(_cours_demande(q.get("id", [""])[0]), q.get("verifier", ["0"])[0] == "1")
+
+
+def api_notebook_envoi(_q, _force):
+    _exiger_google()
+    return {"envoi": notebooks.envoi()}
+
+
+def api_notebook_envoyer(payload):
+    _exiger_google()
+    return {"envoi": notebooks.envoyer(_cours_demande(payload.get("cours")), payload.get("cles"))}
+
+
+def api_notebook_annuler(_payload):
+    _exiger_google()
+    notebooks.annuler()
+    return {"ok": True}
+
+
+def api_notebook_oublier(payload):
+    _exiger_google()
+    notebooks.oublier(_cours_demande(payload.get("cours")))
+    return {"ok": True}
+
+
+def api_notebook_auto(payload):
+    _exiger_google()
+    notebooks.auto(_cours_demande(payload.get("cours")), payload.get("actif"))
+    return {"ok": True}
 
 
 # POST qui exigent une session connectée (en plus des contrôles Host et Origin).
@@ -710,6 +769,10 @@ POST_ROUTES = {
     "/api/reviser/ouvrir": api_reviser_ouvrir,
     "/api/notebook/connexion": api_notebook_connexion,
     "/api/notebook/deconnexion": api_notebook_deconnexion,
+    "/api/notebook/envoyer": api_notebook_envoyer,
+    "/api/notebook/annuler": api_notebook_annuler,
+    "/api/notebook/oublier": api_notebook_oublier,
+    "/api/notebook/auto": api_notebook_auto,
 }
 
 ROUTES = {
@@ -719,6 +782,8 @@ ROUTES = {
     "/api/resources": api_resources,
     "/api/assignments": api_assignments,
     "/api/mails": api_mails,
+    "/api/notebook/cours": api_notebook_cours,
+    "/api/notebook/envoi": api_notebook_envoi,
 }
 
 
@@ -747,7 +812,8 @@ class Serveur(ThreadingHTTPServer):
 POST_ORIGINE_OBLIGATOIRE = ("/api/quit", "/api/raccourci")
 # Même exigence, plus la session et un corps JSON : ces routes écrivent des fichiers, ouvrent un dossier ou touchent au
 # compte Google.
-POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir", "/api/notebook/connexion", "/api/notebook/deconnexion")
+POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir", "/api/notebook/connexion", "/api/notebook/deconnexion",
+                           "/api/notebook/envoyer", "/api/notebook/annuler", "/api/notebook/oublier", "/api/notebook/auto")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1205,6 +1271,8 @@ def main():
         _fatal("--interdit : envoi, brouillon ou remise ; par exemple --demo --interdit remise.")
     if demo.INTERDITS and not DEMO:
         _fatal("--interdit ne sert qu'avec --demo.")
+    if "--notebook" in sys.argv and not DEMO:
+        _fatal("--notebook ne sert qu'avec --demo.")
     if CHECK_MOODLE:
         if sys.stdout is None:
             _fatal("--check-moodle s'affiche dans un terminal : lance-le avec les sources (python3 dashboard.py --check-moodle).")

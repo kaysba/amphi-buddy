@@ -35,7 +35,12 @@ class FauxGoogle(ThreadingHTTPServer):
         self.requetes = []          # {methode, chemin, params, entetes, corps, taille, empreinte}
         self.imposees = []          # (début du chemin, statut, corps JSON, en-têtes) : servies une fois, dans l'ordre
         self.scope, self.expires_in = DROIT, 3600
-        self.acces, self.renouvellements, self.codes, self.documents = set(), set(), {}, []
+        self.acces, self.renouvellements, self.codes = set(), set(), {}
+        self.carnets = {"nb-1": []}  # identifiant de notebook -> documents ; les clés « _… » ne sont pas montrées
+        self.crees = self.envois = 0
+        self.tours = 0              # listes pendant lesquelles un document reste PROCESSING
+        self.echecs = set()         # noms qui finiront FAILED
+        self.retard = 0             # listes pendant lesquelles un document reçu n'apparaît pas encore
         self.attentes = {}          # début du chemin -> (arrivée, libération) : retient la réponse
         self.numero = 0
         fil = threading.Thread(target=self.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
@@ -74,6 +79,16 @@ class FauxGoogle(ThreadingHTTPServer):
     def vers(self, debut, methode=None):
         return [r for r in self.requetes if r["chemin"].startswith(debut) and methode in (None, r["methode"])]
 
+    def deposer(self, carnet, nom, etat="ACTIVE"):
+        """Un document ajouté à la main dans le notebook."""
+        self.envois += 1
+        source = {"name": f"notebooks/{carnet}/sources/s{self.envois}", "displayName": nom, "state": etat}
+        self.carnets.setdefault(carnet, []).append(source)
+        return source
+
+    def noms(self, carnet="nb-1"):
+        return [s["displayName"] for s in self.carnets[carnet]]
+
     def jeton(self):
         self.numero += 1
         acces = "ya29" + f".faux-{self.numero}"
@@ -88,6 +103,17 @@ def erreur(statut, raison=None, retry=None):
     if retry:
         details.append({"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": retry})
     return {"error": {"code": statut, "message": TEXTE_DE_GOOGLE, "status": "ERREUR", "details": details}}
+
+
+def _lire_envoi(genre, corps):
+    """(nom, empreinte du document) d'un envoi multipart. Un corps trop gros pour être gardé n'est pas relu."""
+    try:
+        limite = genre.split("boundary=")[1].encode()
+        _, meta, contenu, _ = corps.split(b"--" + limite)
+        nom = json.loads(meta.split(b"\r\n\r\n", 1)[1])["source"]["displayName"]
+        return nom, hashlib.sha256(contenu.split(b"\r\n\r\n", 1)[1][:-2]).hexdigest()
+    except (IndexError, ValueError, KeyError):
+        return "", ""
 
 
 class _Reponses(BaseHTTPRequestHandler):
@@ -110,6 +136,9 @@ class _Reponses(BaseHTTPRequestHandler):
         return b"".join(gardes), taille, empreinte.hexdigest()
 
     def _rendre(self, statut, corps, entetes=None):
+        if getattr(self, "muet", False):
+            self.close_connection = True
+            return
         brut = corps if isinstance(corps, bytes) else json.dumps(corps).encode()
         self.send_response(statut)
         for nom, valeur in {"Content-Type": "application/json", "Content-Length": str(len(brut)), **(entetes or {})}.items():
@@ -128,9 +157,13 @@ class _Reponses(BaseHTTPRequestHandler):
                 del g.attentes[debut]
                 arrivee.set()
                 libere.wait(10)
+        self.muet = False
         for i, (debut, statut, reponse, entetes) in enumerate(g.imposees):
             if url.path.startswith(debut):
                 del g.imposees[i]
+                if statut == "recu_puis_coupe":     # Google fait la demande, mais la réponse se perd
+                    self.muet = True
+                    break
                 if statut == "coupure":
                     self.close_connection = True
                     return
@@ -171,15 +204,35 @@ class _Reponses(BaseHTTPRequestHandler):
     def _api(self, chemin, params, corps):
         g = self.server
         if self.command == "POST" and chemin == "/v1/notebooks":
-            return self._rendre(200, {"name": "notebooks/nb-1", "displayName": json.loads(corps)["displayName"]})
+            g.crees += 1
+            g.carnets.setdefault(f"nb-{g.crees}", [])
+            return self._rendre(200, {"name": f"notebooks/nb-{g.crees}", "displayName": json.loads(corps)["displayName"]})
+        morceaux = chemin.split("/")
+        carnet = morceaux[-2]
+        if carnet not in g.carnets:
+            return self._rendre(404, erreur(404))
         if self.command == "GET" and chemin.startswith("/v1/notebooks/") and chemin.endswith("/sources"):
+            visibles = []
+            for s in g.carnets[carnet]:
+                if s.get("_cache"):
+                    s["_cache"] -= 1
+                    continue
+                if s.get("_tours") is not None:
+                    if s["_tours"]:
+                        s["_tours"] -= 1
+                    else:
+                        s["state"], s["_tours"] = ("FAILED" if s["displayName"] in g.echecs else "ACTIVE"), None
+                visibles.append({k: v for k, v in s.items() if not k.startswith("_")})
             debut, taille = int(params.get("pageToken") or 0), min(int(params.get("pageSize") or 10), 100)
-            page = {"sources": g.documents[debut:debut + taille]}
-            if debut + taille < len(g.documents):
+            page = {"sources": visibles[debut:debut + taille]}
+            if debut + taille < len(visibles):
                 page["nextPageToken"] = str(debut + taille)
             return self._rendre(200, page)
-        if self.command == "POST" and chemin.startswith("/upload/v1/notebooks/") and chemin.endswith("/sources:upload"):
-            return self._rendre(200, {"source": {"name": f"{chemin[11:-15]}/sources/s1", "state": "PROCESSING"}})
+        if self.command == "POST" and chemin.startswith("/upload/") and chemin.endswith("/sources:upload"):
+            nom, empreinte = _lire_envoi(self.headers.get("Content-Type", ""), corps)
+            source = g.deposer(carnet, nom, "PROCESSING")
+            source.update(_tours=g.tours, _cache=g.retard, _empreinte=empreinte)
+            return self._rendre(200, {"source": {"name": source["name"], "displayName": nom, "state": "PROCESSING"}})
         return self._rendre(404, erreur(404))
 
     do_GET = do_POST = do_PATCH = do_DELETE = _traiter

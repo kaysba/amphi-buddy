@@ -397,6 +397,7 @@ class RequetesTest(AvecGoogle):
         octets = document(3000).getvalue()
         source = self.envoyer(io.BytesIO(octets))
         self.assertEqual((source["name"], source["state"]), ("notebooks/nb-1/sources/s1", "PROCESSING"))
+        self.assertEqual(self.faux.noms(), ["Chapitre 1 – Été.pdf"])
         r = self.faux.requetes[0]
         self.assertEqual((r["methode"], r["chemin"], r["params"]),
                          ("POST", "/upload/v1/notebooks/nb-1/sources:upload", {"uploadType": "multipart"}))
@@ -408,8 +409,8 @@ class RequetesTest(AvecGoogle):
         self.assertEqual(contenu, octets + b"\r\n")
 
     def test_sources_suit_les_pages(self):
-        self.faux.documents = [{"name": f"notebooks/nb-1/sources/s{i}"} for i in range(250)]
-        self.assertEqual(self.g.sources("notebooks/nb-1"), self.faux.documents)
+        self.faux.carnets["nb-1"] = [{"name": f"notebooks/nb-1/sources/s{i}"} for i in range(250)]
+        self.assertEqual(self.g.sources("notebooks/nb-1"), self.faux.carnets["nb-1"])
         self.assertEqual([r["params"].get("pageSize") for r in self.faux.requetes], ["100"] * 3)
 
     def test_identifiant_de_notebook_invalide_refuse_sans_rien_envoyer(self):

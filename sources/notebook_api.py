@@ -330,6 +330,12 @@ class Google:
             raise ServiceIndisponible(SERVICE, "réponse inattendue")
         return reponse
 
+    def lien(self, notebook):
+        """Adresse du notebook sur le site, construite seulement à partir d'un identifiant vérifié."""
+        if not NOTEBOOK_RE.fullmatch(str(notebook or "")):
+            return None
+        return f"https://notebook.google.com/notebook/{notebook.split('/')[1]}"
+
     def creer(self, titre):
         """Crée un notebook et renvoie son identifiant (« notebooks/… »)."""
         nom = self._appel("POST", "/v1/notebooks", json.dumps({"displayName": titre}).encode(),
