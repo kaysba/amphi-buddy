@@ -49,10 +49,11 @@ export async function viewResources() {
     const c = courseByCode(courses, params.get("cours"));
     res.course = c ? c.id : "all";
   }
-  renderResources(courses);
+  renderResources(courses, true);
 }
 
-function renderResources(courses) {
+// `arrivee` : la matière vient d'être ouverte, pas seulement redessinée par la recherche ou un filtre.
+function renderResources(courses, arrivee = false) {
   const box = $("#res");
   if (!box) return;
   const q = res.q.trim().toLowerCase();
@@ -106,7 +107,7 @@ function renderResources(courses) {
 
   box.querySelectorAll("[data-course]").forEach((b) => b.addEventListener("click", () => {
     res.course = b.dataset.course === "all" ? "all" : +b.dataset.course;
-    renderResources(courses);
+    renderResources(courses, true);
     window.scrollTo({ top: 0 });
   }));
   box.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => { res.cat = b.dataset.cat; renderResources(courses); }));
@@ -123,5 +124,5 @@ function renderResources(courses) {
       again.setSelectionRange(pos, pos);
     }, 160);
   });
-  if (current) ligneNotebook($("#res-nb", box), current);   // en dernier : la page est déjà utilisable
+  if (current) ligneNotebook($("#res-nb", box), current, { arrivee });   // en dernier : la page est déjà utilisable
 }

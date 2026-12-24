@@ -34,6 +34,10 @@ class Client:
         self._connecte = False
         return True
 
+    def supprimer_tout(self):
+        """Comme si les notebooks avaient été supprimés depuis le site de Google."""
+        self._carnets.clear()
+
     def lien(self, carnet):
         return "about:blank" if carnet else None
 

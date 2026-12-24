@@ -1,39 +1,22 @@
-"""Gemini Notebook : les documents de cours à proposer, leur suivi (notebooks.json) et l'envoi, un seul à la fois.
+"""Gemini Notebook : l'envoi des documents d'un cours, un seul à la fois (ce qu'on envoie et le suivi : notebook_suivi.py).
 La page ne donne que des clés : les noms, les adresses et les titres viennent d'ici. Aucun nom de document n'est journalisé."""
-import datetime as dt
-import json
 import logging
-import os
 import tempfile
 import threading
 import time
-import unicodedata
 
-from sources import common, revisions
 from sources import notebook_api as nb
 from sources.common import DocumentManquant, ServiceIndisponible, SourceError
+from sources.notebook_suivi import (RETIRE, TAILLE_MAX, cle_titre, coches, completer, documents_du_cours, ecrire_suivi, etat_de,
+                                    lire_suivi, premiers, promouvoir, rapprocher, titre_libre)
 
 LOG = logging.getLogger("amphi_buddy")
-
-SUIVI_FILE = "notebooks.json"
 APRES_COUPURE = 3                       # secondes avant de vérifier si le document est arrivé
 INTERVALLE = 3                          # entre deux lectures pendant que Google prépare les documents
 ATTENTE_PRETS = 180
 ATTENTE_MAX = 60                        # quand Google demande d'attendre
 ATTENTES = 3
 PANNES_MAX = 3
-TAILLE_MAX = 200 * 1048576
-PLACES = 50                             # offre gratuite ; au-delà, on ne coche plus d'office
-RETIRE = "RETIRE"                       # dans le suivi : absent du notebook, l'étudiant l'a enlevé
-SANS_ENVOI = ("assign", "forum", "page", "quiz", "link")
-ORDRE = ("Examen", "CM", "TD", "TP", "Autre")
-TYPES = {                               # table fixe : mimetypes lirait le registre Windows
-    "pdf": "application/pdf",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "odt": "application/vnd.oasis.opendocument.text", "rtf": "application/rtf", "epub": "application/epub+zip",
-    "txt": "text/plain", "md": "text/markdown", "csv": "text/csv",
-}
 RAISONS = {"retire": "Tu l'as retiré du notebook.", "echec": "Google n'a pas pu le lire."}
 MESSAGES = {
     "annule": "Envoi annulé.",
@@ -46,121 +29,6 @@ MESSAGES = {
 }
 CREATION_REFUSEE = ("Google refuse de créer un notebook pour l'instant. Réessaie plus tard ; si tu en as déjà beaucoup, "
                     "tu as peut-être atteint le maximum.")
-
-
-# ── Documents d'un cours ─────────────────────────────────────
-def documents_du_cours(cours):
-    """Une ligne par fichier à proposer. La clé vient de l'élément Moodle, jamais de l'adresse : elle change avec le fichier."""
-    docs = []
-    for section in cours.get("sections") or []:
-        for it in section.get("items") or []:
-            if it.get("kind") in SANS_ENVOI:
-                continue
-            fichiers = [f for f in it.get("files") or [] if f.get("fileurl")]
-            dossier = it.get("kind") == "folder"
-            for f in fichiers if dossier else fichiers[:1]:
-                nom = str(f.get("name") or it.get("name") or "document")
-                mime = TYPES.get(os.path.splitext(nom)[1][1:].lower(), "")
-                taille = f.get("size") or 0
-                raison = "Ce type de fichier n'est pas accepté." if not mime else \
-                    "Il dépasse 200 Mo." if taille > TAILLE_MAX else ""
-                docs.append({"cle": f"{it['id']}:{f.get('path') or '/'}{nom}" if dossier else str(it["id"]),
-                             "titre": nom if dossier else it.get("name") or nom, "nom": nom,
-                             "cat": it.get("category") if it.get("category") in ORDRE else "Autre", "taille": taille,
-                             "modifie": f.get("modified") or it.get("modified") or 0, "mime": mime,
-                             "url": f["fileurl"], "raison": raison})
-    return docs
-
-
-def etat_de(doc, fiche):
-    if doc["raison"]:
-        return "refuse"
-    suivi = fiche["documents"].get(doc["cle"])
-    if not suivi:
-        return "nouveau"
-    if suivi["etat"] == RETIRE:         # avant « modifié » : sinon un document enlevé serait recoché
-        return "retire"
-    if (suivi["modifie"], suivi["taille"]) != (doc["modifie"], doc["taille"]):
-        return "modifie"
-    return {"ACTIVE": "envoye", "FAILED": "echec"}.get(suivi["etat"], "traitement")
-
-
-def coches(docs, occupees):
-    """Clés cochées d'office : les nouveaux et modifiés, par type puis les plus récents, tant qu'il reste de la place."""
-    choix = sorted((d for d in docs if d["etat"] in ("nouveau", "modifie")),
-                   key=lambda d: (ORDRE.index(d["cat"]), -d["modifie"]))
-    return {d["cle"] for d in choix[:max(0, PLACES - occupees)]}
-
-
-# ── Suivi ────────────────────────────────────────────────────
-def lire_suivi():
-    """Fichier absent : suivi vide. Illisible : une erreur, sans l'écraser (tout serait renvoyé en double)."""
-    try:
-        with open(os.path.join(common.CACHE_DIR, SUIVI_FILE), encoding="utf-8") as f:
-            suivi = json.load(f)
-    except FileNotFoundError:
-        return {"version": 1, "comptes": {}}
-    except (OSError, ValueError):
-        suivi = None
-    if not isinstance(suivi, dict) or not isinstance(suivi.get("comptes"), dict):
-        raise SourceError(f"Le fichier {SUIVI_FILE} est illisible. Répare-le ou supprime-le dans le dossier de données.")
-    return suivi
-
-
-def ecrire_suivi(suivi):
-    common.save_secret(SUIVI_FILE, suivi)
-
-
-def _completer(fiche):
-    return {"notebook": "", "auto": False, "documents": {}, "attente": {}, "anciens": [], **(fiche or {})}
-
-
-def _cle_titre(titre):
-    """Deux titres qui se confondent à l'écran sont le même."""
-    return unicodedata.normalize("NFC", str(titre or "").strip()).casefold()
-
-
-def _promouvoir(fiche, cle, entree, source):
-    """Le document est chez Google. La version qu'il remplace, si elle est encore dans le notebook, passe dans les anciens."""
-    ancien = fiche["documents"].get(cle)
-    if ancien and ancien["etat"] != RETIRE and ancien["source"] != source["name"]:
-        fiche["anciens"].append({"titre": ancien["titre"], "source": ancien["source"]})
-    fiche["documents"][cle] = {"titre": entree["titre"], "source": source["name"],
-                               "etat": source.get("state") or "PROCESSING",
-                               "modifie": entree["modifie"], "taille": entree["taille"]}
-
-
-def rapprocher(fiche, sources, garder=()):
-    """Accorde la fiche avec les documents du notebook. `garder` : envois peut-être reçus, à laisser en attente."""
-    presentes = {s.get("name"): s for s in sources if s.get("state") != "DELETING"}
-    connues = {d["source"] for d in [*fiche["documents"].values(), *fiche["anciens"]]}
-    libres = {}
-    for nom, source in presentes.items():
-        if nom not in connues:
-            libres.setdefault(_cle_titre(source.get("displayName")), []).append(source)
-    attente = {}
-    for cle, entree in fiche["attente"].items():
-        trouvees = libres.get(_cle_titre(entree["titre"]))
-        if trouvees:
-            _promouvoir(fiche, cle, entree, trouvees.pop(0))
-        elif cle in garder:
-            attente[cle] = entree
-    fiche["attente"] = attente
-    for suivi in fiche["documents"].values():
-        source = presentes.get(suivi["source"])
-        suivi["etat"] = (source.get("state") or suivi["etat"]) if source else RETIRE
-    fiche["anciens"] = [a for a in fiche["anciens"] if a["source"] in presentes]
-
-
-def _titre(doc, etat, pris):
-    """Nom du fichier nettoyé, daté pour une nouvelle version, numéroté s'il est déjà pris."""
-    base, ext = os.path.splitext(revisions.nom_sur(doc["nom"]))
-    if etat == "modifie":
-        base += f" (version du {dt.datetime.fromtimestamp(doc['modifie']):%d-%m-%Y})"
-    titre, n = base + ext, 2
-    while _cle_titre(titre) in pris:
-        titre, n = f"{base} ({n}){ext}", n + 1
-    return titre
 
 
 def _s(n):
@@ -184,6 +52,7 @@ class _Envoi:
         self.etat, self.message, self.visible = "en_cours", "", True
         self.arret, self.cause = threading.Event(), "annule"
         self.envoyes, self.incertains, self.pannes = set(), set(), 0
+        self.auto = False               # parti tout seul : un échec ne sera pas retenté
 
     def verifier_arret(self):
         if self.arret.is_set():
@@ -204,6 +73,7 @@ class Notebooks:
         self._generation = self._lancements = 0
         self._job = self._fil = None
         self._en_plus = {}                      # (compte, cours) -> documents du notebook hors suivi, à la dernière lecture
+        self._rates = set()                     # (compte, cours) dont un envoi automatique a échoué depuis le lancement
 
     # ── Lecture ──────────────────────────────────────────────
     def _trouver(self, ident):
@@ -218,7 +88,7 @@ class Notebooks:
 
     def _fiche(self, compte, ident):
         with self._verrou:
-            return _completer(self._charger()["comptes"].get(compte, {}).get(str(ident)))
+            return completer(self._charger()["comptes"].get(compte, {}).get(str(ident)))
 
     def _modifier(self, compte, ident, changer, job=None):
         """Seul chemin d'écriture : relire, changer une fiche, écrire. Un envoi coupé n'écrit plus rien."""
@@ -227,7 +97,7 @@ class Notebooks:
                 raise _Fin(job.cause)
             suivi = self._charger()
             fiches = suivi["comptes"].setdefault(compte, {})
-            fiche = fiches[str(ident)] = _completer(fiches.get(str(ident)))
+            fiche = fiches[str(ident)] = completer(fiches.get(str(ident)))
             changer(fiche)
             self._ecrire(suivi)
             return fiche
@@ -246,8 +116,7 @@ class Notebooks:
         docs = documents_du_cours(cours)
         for d in docs:
             d["etat"] = etat_de(d, fiche)
-        suivis = sum(e["etat"] != RETIRE for e in fiche["documents"].values()) + len(fiche["anciens"])
-        occupees = suivis + self._en_plus.get((compte, ident), 0)
+        occupees = self._occupees(compte, ident, fiche)
         choisis = coches(docs, occupees)
         etats = [d["etat"] for d in docs]
         return {
@@ -261,6 +130,11 @@ class Notebooks:
             "panne": panne, "envoi": self.envoi(),
         }
 
+    def _occupees(self, compte, ident, fiche):
+        """Places prises dans le notebook : les documents suivis, et les autres vus à la dernière lecture."""
+        suivis = sum(e["etat"] != RETIRE for e in fiche["documents"].values()) + len(fiche["anciens"])
+        return suivis + self._en_plus.get((compte, ident), 0)
+
     def _verifier(self, compte, ident):
         """Relit le notebook. Rien pendant un envoi : sa liste viderait l'attente en cours. Renvoie la panne, ou None."""
         with self._verrou:
@@ -273,6 +147,8 @@ class Notebooks:
         except nb.NonConnecte as e:
             return {"code": "deconnecte", "message": str(e)}
         except nb.Introuvable as e:
+            with self._verrou:
+                self._en_plus.pop((compte, ident), None)        # plus rien de vu : aucun envoi automatique
             return {"code": "introuvable", "message": str(e)}
         except SourceError as e:
             return {"code": "indisponible", "message": str(e)}
@@ -326,12 +202,33 @@ class Notebooks:
             if self._occupe():
                 raise _deja()
             self._fiche(compte, ident)          # suivi illisible : on le dit avant de rien lancer
-            self._job = _Envoi(ident, f"{cours['name']} (Amphi Buddy)", compte, docs, list(dict.fromkeys(cles)),
-                               self._generation)
-            self._lancements += 1
-            self._fil = threading.Thread(target=self._lancer, args=(self._job,), daemon=True)
-            self._fil.start()
+            self._partir(cours, compte, docs, list(dict.fromkeys(cles)))
         return self.envoi()
+
+    def envoyer_auto(self, ident):
+        """Les nouveaux documents seulement (ni modifiés, ni retirés), dans un notebook relu depuis le lancement.
+        Renvoie l'envoi parti, ou None s'il n'y a rien à faire."""
+        cours = self._trouver(ident)
+        compte = self._compte()
+        with self._verrou:
+            fiche = self._fiche(compte, ident)
+            if not (fiche["auto"] and fiche["notebook"] and (compte, ident) in self._en_plus
+                    and (compte, ident) not in self._rates and not self._occupe() and self._client.connecte()):
+                return None
+            docs = {d["cle"]: {**d, "etat": etat_de(d, fiche)} for d in documents_du_cours(cours)}
+            cles = premiers(docs.values(), ("nouveau",), self._occupees(compte, ident, fiche))
+            if not cles:
+                return None
+            self._partir(cours, compte, docs, cles, auto=True)
+        return self.envoi()
+
+    def _partir(self, cours, compte, docs, cles, auto=False):
+        """Lance l'envoi ; le verrou est tenu et rien d'autre ne tourne."""
+        self._job = _Envoi(cours["id"], f"{cours['name']} (Amphi Buddy)", compte, docs, cles, self._generation)
+        self._job.auto = auto
+        self._lancements += 1
+        self._fil = threading.Thread(target=self._lancer, args=(self._job,), daemon=True)
+        self._fil.start()
 
     def envoi(self):
         job = self._job
@@ -387,6 +284,8 @@ class Notebooks:
             if d["etat"] == "en_cours":
                 job.documents[cle] = {"etat": "en_attente", "raison": ""}
         with self._verrou:
+            if job.auto and (etat != "fini" or any(d["etat"] == "echec" for d in job.documents.values())):
+                self._rates.add((job.compte, job.ident))
             job.message, job.etat = message, etat
 
     def _bilan(self, job):
@@ -421,7 +320,7 @@ class Notebooks:
             self._noter(job, lambda f: f.update(notebook=notebook))
         sources = self._google(job, self._client.sources, notebook)
         self._noter(job, lambda f: rapprocher(f, sources))
-        pris = {_cle_titre(s.get("displayName")) for s in sources}
+        pris = {cle_titre(s.get("displayName")) for s in sources}
         for cle in job.cles:
             job.verifier_arret()
             self._document(job, notebook, pris, cle)
@@ -436,7 +335,7 @@ class Notebooks:
             return
         job.documents[cle] = {"etat": "en_cours", "raison": ""}
         suivis = [*fiche["documents"].values(), *fiche["attente"].values(), *fiche["anciens"]]
-        titre = _titre(doc, etat, pris | {_cle_titre(e["titre"]) for e in suivis})
+        titre = titre_libre(doc, etat, pris | {cle_titre(e["titre"]) for e in suivis})
         entree = {"titre": titre, "modifie": doc["modifie"], "taille": doc["taille"]}   # ceux de Moodle, pas du reçu
         with tempfile.TemporaryFile() as fichier:
             try:
@@ -452,14 +351,14 @@ class Notebooks:
             except (nb.NonConnecte, nb.Introuvable):
                 raise
             except ServiceIndisponible as e:        # coupure : reçu ou non, seule la liste le dit
-                pris.add(_cle_titre(titre))
+                pris.add(cle_titre(titre))
                 if not self._retrouver(job, notebook, cle):
                     return self._echec(job, cle, str(e), panne=True)
             except SourceError as e:
                 return self._echec(job, cle, str(e))
             else:
-                self._noter(job, lambda f: _promouvoir(f, cle, f["attente"].pop(cle, entree), source))
-        pris.add(_cle_titre(titre))
+                self._noter(job, lambda f: promouvoir(f, cle, f["attente"].pop(cle, entree), source))
+        pris.add(cle_titre(titre))
         job.pannes = 0
         job.envoyes.add(cle)
         self._relever(job, cle)

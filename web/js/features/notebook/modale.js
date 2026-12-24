@@ -1,22 +1,31 @@
-/* La fenêtre « Envoyer dans Gemini Notebook » : choisir, suivre l'envoi, voir le résultat. Le HTML est dans vues.js. */
+/* La fenêtre « Envoyer dans Gemini Notebook » : choisir (choix.js), suivre l'envoi, voir le résultat. Le HTML est dans vues.js. */
 import { toast } from "../../core/api.js";
 import { lienRessources } from "../../core/cours.js";
 import { emit } from "../../core/events.js";
 import { confirmModal, openModal } from "../../core/modal.js";
-import { RYTHME, arreter, connecter, envoyer, noterEnvoi, oublier, perdu, relire, suivre, verifier } from "./donnees.js";
-import { aEnvoyer, avance, cadreHTML, chargementHTML, choixHTML, compte, connexionHTML, envoiHTML, erreurHTML, finHTML, introuvableHTML,
-  libelle, lignesEnvoi } from "./vues.js";
+import { ecranChoix } from "./choix.js";
+import { RYTHME, aVoir, arreter, connecter, envoyer, noterEnvoi, oublier, perdu, relire, suivre, verifier, vientDEtreVerifie } from "./donnees.js";
+import { avance, cadreHTML, chargementHTML, connexionHTML, envoiHTML, erreurHTML, finHTML, introuvableHTML, libelle, lignesEnvoi } from "./vues.js";
 
 const EXPIREE = "Ta session a expiré. Reconnecte-toi.";
 let ouverte = null;
-const aVoir = new Set();                                // cours dont le résultat d'un envoi n'a pas encore été montré
 
-// Envoi réussi, et le prof a déposé autre chose depuis : autant proposer tout de suite les nouveautés.
-const depasse = (d, e) => e.etat === "fini" && (d.compte.nouveaux || d.compte.modifies) && !Object.values(e.documents).some((x) => x.etat === "echec");
+/* Envoi terminé fenêtre fermée : son résultat vaut d'être montré s'il a mal fini, ou s'il a été lancé à la main et qu'il n'y a
+   rien de neuf depuis (sinon, autant proposer tout de suite les documents). */
+const aRaconter = (d, e, origine) => e.etat !== "fini" || Object.values(e.documents).some((x) => x.etat === "echec")
+  || (origine === "manuel" && !d.compte.nouveaux && !d.compte.modifies);
+
+// Depuis la fenêtre comme depuis la page : jamais d'oubli sans confirmation, le compte Google a pu changer.
+export async function recreer(id, confirmer = confirmModal) {
+  const oui = await confirmer({ title: "Créer un nouveau notebook ?", ok: "Créer",
+    text: "Amphi Buddy oublie l'ancien et tu choisis les documents à envoyer. Rien n'est supprimé chez Google." });
+  if (oui) await oublier(id);
+  return oui;
+}
 
 export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModal, delai = RYTHME, fermee } = {}) {
   if (ouverte?.isConnected) return;
-  const st = { d: null, choix: new Set(), envoi: null, lignes: [], stop: null, palier: 0, occupe: false };
+  const st = { d: null, envoi: null, lignes: [], stop: null, palier: 0, occupe: false };
   const { box, close } = ouvrir({ id: "notebook", className: "nbk", labelledBy: "nbk-titre", html: cadreHTML(), onClose: () => {
     st.stop?.();                                        // le sondage s'arrête, pas l'envoi
     if (st.envoi?.etat === "en_cours") toast("L'envoi continue : « Voir » pour le suivre.", 5000);
@@ -43,10 +52,15 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
     erreur.hidden = false;
   }
 
-  async function charger() {
+  const choix = ecranChoix({ box, zone, cours, annoncer, echec });
+
+  // Une vérification de moins de 10 secondes suffit : seul le suivi est relu. « Réessayer » redemande toujours à Google.
+  async function charger(forcer) {
     montrer(chargementHTML(), false);
     zone('[data-nbk="fermer"]').focus();
-    try { st.d = await verifier(cours.id); } catch (e) { if (box.isConnected) echec(e, erreurHTML(e.message)); return; }
+    try {
+      st.d = await (!forcer && vientDEtreVerifie(cours.id) ? relire : verifier)(cours.id);
+    } catch (e) { if (box.isConnected) echec(e, erreurHTML(e.message)); return; }
     if (box.isConnected) aiguiller();
   }
 
@@ -55,8 +69,11 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
     if (!d.connecte || d.panne?.code === "deconnecte") montrer(connexionHTML(d));
     else if (ici && e.etat === "en_cours") enCours(e);
     else if (perdu(cours.id) && d.lien) montrer(introuvableHTML());
-    else if (ici && aVoir.delete(cours.id) && !depasse(d, e)) resultat(e);   // terminé pendant que la fenêtre était fermée
-    else choisir();
+    else {
+      const origine = aVoir.get(cours.id);
+      aVoir.delete(cours.id);
+      if (ici && origine && aRaconter(d, e, origine)) resultat(e); else choisir();
+    }
   }
 
   function resultat(envoi) {
@@ -67,19 +84,7 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
 
   function choisir() {
     st.envoi = null;
-    st.choix = new Set(st.d.documents.filter((x) => x.coche).map((x) => x.cle));
-    st.autre = st.d.envoi?.etat === "en_cours" && st.d.envoi.cours !== cours.id;
-    montrer(choixHTML(st.d, st.choix, { autre: st.autre }));
-    annoncer(compte(st.d, st.choix).phrase);
-  }
-
-  function majCompte() {
-    const c = compte(st.d, st.choix);
-    zone("#nbk-compte").textContent = c.phrase;
-    zone("#nbk-trop").textContent = c.alerte;
-    zone("#nbk-envoyer").textContent = c.bouton;
-    zone("#nbk-envoyer").disabled = !c.n || st.autre;
-    annoncer(`${c.phrase} ${c.alerte}`.trim());
+    choix.montrer(st.d, st.d.envoi?.etat === "en_cours" && st.d.envoi.cours !== cours.id, montrer);
   }
 
   // Seuls la barre et les états changent : reconstruire la liste ferait perdre le défilement et le focus.
@@ -93,7 +98,7 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
   }
 
   function enCours(envoi) {
-    aVoir.add(cours.id);
+    aVoir.set(cours.id, "manuel");
     st.envoi = envoi;
     st.lignes = lignesEnvoi(st.d, envoi);
     st.palier = Math.floor((envoi.faits * 4) / envoi.total);
@@ -127,7 +132,6 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
     zone("#nbk-erreur").hidden = true;
     try {
       const envoi = await envoyer(cours.id, cles);
-      aVoir.add(cours.id);
       if (box.isConnected) { if (envoi.etat === "en_cours") enCours(envoi); else await finir(envoi); }
     } catch (e) {
       if (box.isConnected) echec(e);
@@ -138,9 +142,11 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
 
   const ACTIONS = {
     fermer: () => close(),
-    recharger: charger,
-    retour: charger,
-    envoyer: () => lancer(aEnvoyer(st.d, st.choix)),
+    recharger: () => charger(true),
+    retour: () => charger(),
+    tout: () => choix.tout(),
+    rien: () => choix.rien(),
+    envoyer: () => lancer(choix.aEnvoyer()),
     reessayer: () => lancer(Object.entries(st.envoi.documents).filter(([, x]) => x.etat === "echec" || x.etat === "en_attente").map(([cle]) => cle)),
     arreter: async () => {
       zone('[data-nbk="fermer"]').focus();              // le bouton grisé perdrait le focus
@@ -156,19 +162,12 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
     connecter: () => connecter(lienRessources(cours, "")).catch((e) => echec(e)),
     reconnecter: () => { close(); emit("auth-required", "Ta session Moodle a expiré. Reconnecte-toi."); },
     nouveau: async () => {
-      const oui = await confirmer({ title: "Créer un nouveau notebook ?", ok: "Créer",
-        text: "Amphi Buddy oublie l'ancien et tu choisis les documents à envoyer. Rien n'est supprimé chez Google." });
-      if (!oui || !box.isConnected) return;
-      try { await oublier(cours.id); } catch (e) { echec(e); return; }
+      try { if (!(await recreer(cours.id, confirmer)) || !box.isConnected) return; } catch (e) { echec(e); return; }
       charger();
     },
   };
   box.addEventListener("click", (e) => ACTIONS[e.target.closest("[data-nbk]")?.dataset.nbk]?.());
-  box.addEventListener("change", ({ target: t }) => {
-    if (t.dataset.cle === undefined) return;
-    if (t.checked) st.choix.add(t.dataset.cle); else st.choix.delete(t.dataset.cle);
-    majCompte();
-  });
+  box.addEventListener("change", (e) => choix.changer(e.target));
 
   charger();
 }

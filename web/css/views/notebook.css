@@ -1,9 +1,15 @@
-/* ── Gemini Notebook depuis Ressources ──
-   La ligne sous le titre d'une matière, et la fenêtre d'envoi (documents : classes .rev-docs et .rev-doc de reviser.css). */
+/* ── Gemini Notebook ──
+   La ligne sous le titre d'une matière, le bloc de la page d'un DS et les deux fenêtres, envoi et consigne
+   (documents et types de révision : classes .rev-… de reviser.css). */
 .nbk-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); padding: var(--s2) var(--s2) var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); }
 .nbk-ligne p { margin: 0; }
 .nbk-ligne .check { flex-basis: 100%; }
 .nbk-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* Page d'un DS : « Réviser dans mon notebook » devant « Réviser avec mon IA », les nouveautés en dessous. */
+.ds-ia { display: flex; flex-wrap: wrap; gap: var(--s2); }
+#ds-nb { display: contents; }
+.ds-ia .nbk-ligne { flex-basis: 100%; order: 1; margin: 0; }
 
 .modal.nbk { width: min(640px, 100%); max-height: min(92vh, 800px); }
 .nbk h2:focus { outline: none; }                     /* le focus y est posé à chaque écran, sans que ce soit un bouton */
@@ -11,6 +17,12 @@
 .nbk .modal-form > p { margin: 0; }
 .nbk .rev-docs { flex: none; max-height: none; margin: 0; overflow: visible; }   /* un seul défilement : la fenêtre */
 .nbk .err p { margin-top: var(--s2); }
+.nbk-outils { position: sticky; top: calc(-1 * var(--s4)); z-index: 1; display: flex; flex-wrap: wrap; gap: var(--s2); margin-block: calc(-1 * var(--s2)); padding-block: var(--s1); background: var(--surface); }
+.nbk [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.nbk-auto-note { margin: var(--s1) 0 0 30px; }
+.nbk fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.nbk legend { margin-bottom: var(--s2); padding: 0; font-weight: 600; }
+.nbk-consigne { flex: none; min-height: 240px; resize: vertical; font-size: var(--fs-sm); line-height: 1.5; }
 .nbk-note { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
 .nbk-bilan { font-size: var(--fs-md); font-weight: 500; }
 .nbk-avance { font-weight: 500; }

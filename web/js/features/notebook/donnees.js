@@ -1,16 +1,25 @@
-/* Gemini Notebook depuis Ressources : les appels au serveur, la réponse gardée une minute par matière et le suivi d'un envoi.
-   Sans DOM : tests/test_notebook_front.py. */
+/* Gemini Notebook : les appels au serveur, la réponse gardée une minute par matière, les vérifications chez Google et le
+   suivi d'un envoi. Sans DOM : tests/test_notebook_front.py, tests/test_notebook_actualite.py. */
 import { api, appel, dropStore, postJSON, store } from "../../core/api.js";
 
 export const CLE_RETOUR = "amphi.notebook.retour";      // où l'on était avant de partir chez Google
 export const GARDE = 60000;
 export const RYTHME = 1000;                             // entre deux nouvelles d'un envoi
+// intervalle : jamais deux vérifications d'une matière plus rapprochées. suiviAuto : sans fenêtre ouverte, un envoi
+// automatique se relit vite. Les tests raccourcissent les deux.
+export const reglages = { intervalle: 10000, suiviAuto: 3000 };
 const ECHECS_MAX = 5;
 
 const adresse = (id) => `/api/notebook/cours?id=${id}`;
+const age = (id) => ages.get(id) || 0;
+const vieillir = (id) => ages.set(id, age(id) + 1);
 const vus = new Map();          // cours -> dernière réponse, pour redessiner sans attendre
 const perdus = new Set();       // cours dont Google n'a plus le notebook, tant qu'on ne l'a pas oublié
-let suiveur = null;             // la ligne affichée
+const verifie = new Map();      // cours -> { quand, propre } : la dernière vérification, et si Google avait répondu sans réserve
+const enVol = new Map();        // cours -> vérification partie, pas encore revenue
+const ages = new Map();         // cours -> change à chaque envoi ou oubli : une réponse partie avant ne vaut plus
+export const aVoir = new Map(); // cours -> « manuel » ou « auto » : un envoi dont le résultat n'a pas encore été montré
+let suiveur = null;             // la ligne ou le bouton affichés
 
 export const surChangement = (fn) => { suiveur = fn; };
 export const connu = (id) => vus.get(id) || null;
@@ -40,11 +49,51 @@ export async function lire(id) {
 
 export const relire = async (id) => memoriser(id, await api(adresse(id), { maxAge: 0 }));
 
-// Avec une vraie relecture du notebook chez Google : la fenêtre seulement.
-export async function verifier(id) {
-  const d = await api(`${adresse(id)}&verifier=1`, { maxAge: 0 });
-  if (d.panne?.code === "introuvable") perdus.add(id); else if (!d.panne) perdus.delete(id);
-  return memoriser(id, d);
+// Avec une vraie relecture du notebook chez Google. Une seule à la fois par matière : les suivantes attendent la même.
+export function verifier(id) {
+  if (enVol.has(id)) return enVol.get(id);
+  const depart = age(id), passage = { quand: Date.now(), propre: false };
+  verifie.set(id, passage);
+  const p = api(`${adresse(id)}&verifier=1`, { maxAge: 0 }).then((d) => {
+    if (depart !== age(id)) return vus.get(id) || d;    // un envoi est parti, ou le notebook a été oublié : déjà vieux
+    passage.propre = !d.panne;
+    if (d.panne?.code === "introuvable") perdus.add(id);
+    else if (!d.panne && d.connecte && d.envoi?.etat !== "en_cours") perdus.delete(id);    // Google a vraiment été relu
+    return memoriser(id, d);
+  }).finally(() => { if (enVol.get(id) === p) enVol.delete(id); });
+  enVol.set(id, p);
+  return p;
+}
+
+// Temps à laisser passer avant de revérifier ; 0 : maintenant.
+export const attente = (id) => Math.max(0, (verifie.get(id)?.quand || -Infinity) + reglages.intervalle - Date.now()) || 0;
+export const vientDEtreVerifie = (id) => !!verifie.get(id)?.propre && attente(id) > 0;
+
+// En arrière-plan : seulement si un notebook existe, Google connecté, aucun envoi, et pas trop tôt.
+export async function controler(id) {
+  let d = vus.get(id);
+  if (d?.envoi?.etat === "en_cours") d = await relire(id);     // local : l'envoi est peut-être fini
+  if (!d?.connecte || !d.lien || d.envoi?.etat === "en_cours" || attente(id)) return;
+  await verifier(id);
+}
+
+// L'envoi automatique : le serveur choisit les documents. Rien sur un notebook douteux. Renvoie l'envoi parti, ou null.
+export async function envoyerSeul(id) {
+  const d = vus.get(id);
+  if (!d?.auto || !d.connecte || !d.lien || d.panne || perdus.has(id) || !d.compte.nouveaux || d.envoi?.etat === "en_cours") return null;
+  if (verifie.has(id) && !verifie.get(id).propre) return null;
+  const { envoi } = await postJSON("/api/notebook/envoyer", { cours: id, auto: true });
+  if (!envoi) return null;
+  vieillir(id);
+  aVoir.set(id, "auto");
+  noterEnvoi(id, envoi);
+  return envoi;
+}
+
+export async function reglerAuto(id, actif) {
+  await postJSON("/api/notebook/auto", { cours: id, actif });
+  const d = vus.get(id);
+  if (d) d.auto = actif;        // le même objet que celui gardé
 }
 
 export function noterEnvoi(id, envoi) {
@@ -56,6 +105,8 @@ export function noterEnvoi(id, envoi) {
 
 export async function envoyer(id, cles) {
   const { envoi } = await postJSON("/api/notebook/envoyer", { cours: id, cles });
+  vieillir(id);
+  aVoir.set(id, "manuel");
   noterEnvoi(id, envoi);
   return envoi;
 }
@@ -64,6 +115,10 @@ export const arreter = () => postJSON("/api/notebook/annuler");
 
 export async function oublier(id) {
   await postJSON("/api/notebook/oublier", { cours: id });
+  vieillir(id);
+  verifie.delete(id);
+  enVol.delete(id);
+  aVoir.delete(id);
   perdus.delete(id);
   vus.delete(id);
   delete store[adresse(id)];
@@ -71,8 +126,8 @@ export async function oublier(id) {
 
 // Google déconnecté : ce qui était gardé ne vaut plus.
 export function oublierTout() {
-  vus.clear();
-  perdus.clear();
+  [...vus.keys(), ...enVol.keys()].forEach(vieillir);
+  [vus, perdus, verifie, enVol, aVoir].forEach((x) => x.clear());
   dropStore("/api/notebook/");
 }
 

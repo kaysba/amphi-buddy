@@ -16,6 +16,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from sources import revisions  # noqa: E402
 from sources import common, notebook as nk, notebook_api as nb  # noqa: E402
 from sources.common import DocumentManquant, ServiceIndisponible, SourceError, load_secret  # noqa: E402
 from tests.aide import attendre_serveur  # noqa: E402
@@ -592,7 +593,7 @@ class ArretTest(AvecNotebooks):
 
     def test_erreur_inattendue(self):
         self.contenus = {"Poly.pdf": b"x"}
-        with mock.patch.object(nk.revisions, "nom_sur", side_effect=RuntimeError("bogue")), \
+        with mock.patch.object(revisions, "nom_sur", side_effect=RuntimeError("bogue")), \
                 self.assertLogs("amphi_buddy", "ERROR"):
             etat = self.envoyer()
         self.assertEqual(etat["etat"], "panne")
@@ -610,6 +611,81 @@ class ArretTest(AvecNotebooks):
         self.assertEqual(self.fiche(), {**fiche(notebook=""), "auto": True})
         self.assertEqual(self.envoyer()["etat"], "fini")
         self.assertEqual(self.faux.noms("nb-2"), ["Poly.pdf", "TD1.pdf"])
+
+
+class AutoTest(AvecNotebooks):
+    """L'envoi automatique : seulement les nouveaux documents, jamais à l'aveugle, jamais en boucle."""
+
+    def preparer(self, *cles, actif=True):
+        """Un notebook avec `cles`, relu depuis le lancement, l'envoi automatique réglé."""
+        self.envoyer(*(cles or ("1",)))
+        self.n.etat_cours(105, verifier=True)
+        self.n.auto(105, actif)
+
+    def auto(self):
+        r = self.n.envoyer_auto(105)
+        if r is None:
+            return None
+        self.assertTrue(self.n.attendre(15), "l'envoi ne finit pas")
+        return sorted(r["documents"])
+
+    def test_seulement_les_nouveaux(self):
+        self.liste = [un_cours(element(1, "Poly"), element(2, "TD1", cat="TD"), element(3, "TP1", cat="TP"))]
+        self.preparer("1", "2")
+        self.liste = [un_cours(element(1, "Poly", modifie=LE_23 + 60), element(2, "TD1", cat="TD"), element(3, "TP1", cat="TP"),
+                               element(4, "CM2"), element(5, "z", fichiers=[fichier("z.zip")]))]
+        del self.faux.carnets["nb-1"][1]                       # TD1 retiré chez Google
+        self.n.etat_cours(105, verifier=True)
+        self.assertEqual(self.auto(), ["3", "4"])
+        self.assertEqual(self.etats(), {"1": "modifie", "2": "retire", "3": "envoye", "4": "envoye", "5": "refuse"})
+        self.assertIsNone(self.auto(), "plus rien de nouveau")
+
+    def test_rien_sans_reglage_ni_notebook_ni_relecture(self):
+        self.n.auto(105, True)
+        self.assertIsNone(self.auto(), "pas de notebook")
+        self.preparer(actif=False)
+        self.assertIsNone(self.auto(), "réglage coupé")
+        self.n.auto(105, True)
+        self.assertIsNone(self.neuf().envoyer_auto(105), "rien n'est vérifié depuis le lancement")
+        self.g.deconnecter()
+        self.assertIsNone(self.auto(), "Google déconnecté")
+
+    def test_notebook_disparu_rien_ne_part(self):
+        self.preparer()
+        del self.faux.carnets["nb-1"]
+        self.assertEqual(self.n.etat_cours(105, verifier=True)["panne"]["code"], "introuvable")
+        self.assertIsNone(self.auto())
+
+    def test_cinquante_au_maximum(self):
+        self.liste = [un_cours(*[element(i, f"d{i}", cat="Examen" if i == 1 else "CM", modifie=LE_23 + i) for i in range(60)])]
+        self.preparer("0")
+        for i in range(47):
+            self.faux.deposer("nb-1", f"à la main {i}.pdf")
+        self.n.etat_cours(105, verifier=True)                  # 48 dans le notebook : il reste 2 places
+        self.assertEqual(self.auto(), ["1", "59"])             # l'annale, puis le plus récent
+        self.assertIsNone(self.auto(), "plein")
+
+    def test_pas_de_boucle_apres_un_echec(self):
+        self.preparer()
+        self.contenus = {"TD1.pdf": DocumentManquant("introuvable sur Moodle")}
+        self.assertEqual(self.auto(), ["2"])
+        self.assertIsNone(self.auto())
+        self.liste = [un_cours(element(1, "Poly"), element(2, "TD1", cat="TD"), element(3, "TP1", cat="TP"))]
+        self.assertIsNone(self.auto(), "une seule tentative jusqu'au prochain lancement")
+        self.n = self.neuf()                                   # appli relancée
+        self.n.etat_cours(105, verifier=True)
+        self.assertEqual(self.auto(), ["2", "3"])
+
+    def test_pas_de_reprise_apres_un_envoi_arrete(self):
+        self.preparer()
+        arrivee, libere = self.faux.retenir("/upload/")
+        self.assertIsNotNone(self.n.envoyer_auto(105))
+        self.assertTrue(arrivee.wait(10))
+        self.assertIsNone(self.n.envoyer_auto(105), "un envoi à la fois")
+        self.n.annuler()
+        libere.set()
+        self.assertTrue(self.n.attendre(15))
+        self.assertIsNone(self.auto())
 
 
 class SuiviTest(AvecNotebooks):
@@ -765,6 +841,7 @@ class RoutesTest(AvecNotebooks):
         self.assertEqual(self.requete("GET", "/api/notebook/envoi")[1]["envoi"]["etat"], "fini")
         statut, r = self.requete("GET", "/api/notebook/cours?id=105&verifier=1")
         self.assertEqual((r["compte"]["envoyes"], r["lien"]), (2, "https://notebook.google.com/notebook/nb-1"))
+        self.assertEqual(self.requete("POST", "/api/notebook/envoyer", {"cours": 105, "auto": True}), (200, {"envoi": None}))
         self.assertEqual(self.requete("POST", "/api/notebook/auto", {"cours": 105, "actif": True}), (200, {"ok": True}))
         self.assertEqual(self.requete("POST", "/api/notebook/annuler"), (200, {"ok": True}))
         self.assertEqual(self.requete("POST", "/api/notebook/oublier", {"cours": 105}), (200, {"ok": True}))
@@ -908,6 +985,14 @@ class DemoNotebookTest(Demo):
         self.assertFalse(os.path.exists(os.path.join(self.donnees, "notebooks.json")))
 
 
+    def test_supprimer_un_notebook_comme_chez_google(self):
+        ident, r = self.cours("R3.08")
+        self.assertIsNone(r["panne"])
+        self.assertEqual(self.requete("GET", "/api/notebook/demo/supprimer")[0], 200)
+        r = self.requete("GET", f"/api/notebook/cours?id={ident}&verifier=1")[1]
+        self.assertEqual(r["panne"]["code"], "introuvable", r)
+
+
 class DemoSimpleTest(Demo):
     OPTIONS = ("--demo",)
 
@@ -915,6 +1000,7 @@ class DemoSimpleTest(Demo):
         self.assertNotIn("notebook", self.requete("GET", "/api/me")[1])
         self.assertEqual(self.requete("GET", "/api/notebook/envoi")[0], 404)
         self.assertEqual(self.requete("POST", "/api/notebook/connexion")[0], 404)
+        self.assertEqual(self.requete("GET", "/api/notebook/demo/supprimer")[0], 404)
 
 
 class OptionTest(unittest.TestCase):

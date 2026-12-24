@@ -13,6 +13,7 @@ import { bandeau } from "../components/panne.js";
 import { afficherDocuments, notesHTML } from "../features/ds/blocs.js";
 import { brancherCurseur, enjeuHTML } from "../features/ds/curseur.js";
 import { preparerEnjeu } from "../features/ds/enjeu.js";
+import { boutonNotebook } from "../features/notebook/entree.js";
 import { bindNotesLogin, notesData, notesLoginForm } from "../features/notes/data.js";
 import { ouvrirRevision } from "../features/reviser/modale.js";
 
@@ -111,12 +112,19 @@ export function viewDS() {
     <a class="btn ghost ds-retour" href="#/">${icon("left")}Aujourd'hui</a>
     <header id="ds-tete"></header>
     <div class="ds-cols">
-      ${bloc("docs", "À réviser", '<span id="ds-lien"></span>', '<p class="ds-ia"><button class="btn primary" type="button" id="ds-ia">Réviser avec mon IA</button></p>')}
+      ${bloc("docs", "À réviser", '<span id="ds-lien"></span>', '<div class="ds-ia"><span id="ds-nb"></span><button class="btn primary" type="button" id="ds-ia">Réviser avec mon IA</button></div>')}
       <div>${bloc("enjeu", "L'enjeu")}${bloc("notes", "Tes notes dans cette matière", '<a href="#/notes">Relevé</a>')}</div>
     </div></div>`;
   chargerTete($("#ds-tete"), demande, emploi);
   chargerDocuments($("#ds-docs"), $("#ds-lien"), demande.cours, documents);
   chargerNotes($("#ds-enjeu"), $("#ds-notes"), demande, releve);
   // Toujours là, même si Moodle ou l'emploi du temps ne répond pas : la consigne seule reste utile.
-  $("#ds-ia").addEventListener("click", () => ouvrirRevision({ ds: page.ds || trouverDS(null, demande, now).ds, cours: demande.cours, documents, releve }));
+  const creneau = () => page.ds || trouverDS(null, demande, now).ds;
+  const ia = $("#ds-ia"), carnet = $("#ds-nb");
+  ia.addEventListener("click", () => ouvrirRevision({ ds: creneau(), cours: demande.cours, documents, releve }));
+  // La matière a un notebook : il passe devant, et ce bouton-ci devient secondaire.
+  documents.then((courses) => {
+    const course = courseFor(courses, demande.cours);
+    if (course && carnet.isConnected) boutonNotebook(carnet, course, { ds: creneau, principal: (oui) => ia.classList.toggle("primary", oui) });
+  }).catch(() => {});
 }

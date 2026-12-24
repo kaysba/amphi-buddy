@@ -15,7 +15,10 @@ PREAMBULE = """
     globalThis.sessionStorage = { getItem: (k) => memoire[k] ?? null, setItem: (k, v) => { memoire[k] = v; },
                                   removeItem: (k) => { delete memoire[k]; } };
     const toast = { set textContent(v) { toasts.push(v); }, classList: { add() {}, remove() {} } };
-    globalThis.document = { querySelector: (s) => (s === "#toast" ? toast : null), activeElement: null, body: {} };
+    const ecoutes = {}, poses = {};
+    const poser = (type, f) => { ecoutes[type] = f; poses[type] = (poses[type] || 0) + 1; };
+    globalThis.document = { querySelector: (s) => (s === "#toast" ? toast : null), activeElement: null, body: {}, hidden: false, addEventListener: poser };
+    globalThis.addEventListener = poser;
     globalThis.location = { search: "", pathname: "/", hash: "#/ressources", assign: (u) => { globalThis.parti = u; } };
     const routes = {};
     globalThis.fetch = async (chemin, o) => {
@@ -47,15 +50,28 @@ PREAMBULE = """
         clic: (a) => ecoutes.click({ target: { closest: () => ({ dataset: { nbk: a } }) } }) };
     };
     const fenetres = [];
-    const noeud = () => ({ textContent: "", innerHTML: "", value: 0, max: 0, disabled: false, hidden: false, attrs: {},
-      focus() { globalThis.foyer = this; }, setAttribute(k, v) { this.attrs[k] = v; } });
+    const noeud = () => ({ innerHTML: "", value: "", max: 0, disabled: false, hidden: false, checked: false, attrs: {}, dits: [],
+      get textContent() { return this.dits.at(-1) || ""; }, set textContent(v) { this.dits.push(v); },
+      focus() { globalThis.foyer = this; }, select() { this.selectionne = true; }, setAttribute(k, v) { this.attrs[k] = v; },
+      getAttribute(k) { return this.attrs[k] ?? null; } });
     const ouvrir = (options) => {
       const noeuds = {}, ecoutes = {};
+      let liste = { html: null, cases: [] };
+      // Les cases de la liste, lues dans le HTML du corps et gardées tant qu'il ne change pas.
+      const cases = () => {
+        const html = noeuds["#nbk-corps"]?.innerHTML || "";
+        if (html !== liste.html) liste = { html, cases: [...html.matchAll(/<input type="checkbox" data-cle="([^"]*)"([^>]*)>/g)]
+          .map(([, cle, reste]) => Object.assign(noeud(), { dataset: { cle }, checked: reste.includes("checked"), disabled: reste.includes("disabled") })) };
+        return liste.cases;
+      };
       const box = { isConnected: true, innerHTML: options.html, addEventListener: (t, f) => { ecoutes[t] = f; },
-        querySelector: (s) => (noeuds[s] ||= noeud()) };
+        querySelector: (s) => (noeuds[s] ||= noeud()), querySelectorAll: () => cases().filter((c) => !c.disabled) };
       const f = { box, noeuds, options, close: () => { if (!box.isConnected) return; box.isConnected = false; options.onClose?.(); },
         clic: (a) => ecoutes.click({ target: { closest: () => ({ dataset: { nbk: a } }) } }),
-        cocher: (cle, checked) => ecoutes.change({ target: { dataset: { cle }, checked } }),
+        cases, cocher: (cle, checked) => { const c = cases().find((x) => x.dataset.cle === cle); if (c) c.checked = checked;
+          ecoutes.change({ target: { dataset: { cle }, checked } }); },
+        regler: (id, checked) => { const c = box.querySelector(`#${id}`); c.checked = checked; ecoutes.change({ target: Object.assign(c, { id, dataset: {} }) }); },
+        saisir: (target) => ecoutes.input({ target: { dataset: {}, ...target } }),
         texte: (s) => noeuds[s]?.textContent || "",
         get corps() { return noeuds["#nbk-corps"]?.innerHTML || ""; }, get pied() { return noeuds["#nbk-pied"]?.innerHTML || ""; } };
       fenetres.push(f);
@@ -104,7 +120,8 @@ class LigneTest(Front):
         self.assertIn("1 document peut aller dans Gemini Notebook.", r["un"])
         self.assertIn("Ton notebook contient 12 documents.", r["ajour"])
         self.assertIn('href="https://notebook.google.com/notebook/nb-1" target="_blank" rel="noopener noreferrer"', r["ajour"])
-        self.assertNotIn("<button", r["ajour"])
+        self.assertEqual(r["ajour"].count("<button"), 1)                 # de quoi rouvrir la fenêtre, sans rien pousser à envoyer
+        self.assertIn('data-nbk="voir">Voir les documents</button>', r["ajour"])
         self.assertIn("2 nouveaux, 1 modifié.", r["nouveautes"])
         self.assertIn("Ouvrir mon notebook", r["nouveautes"])
         self.assertIn('data-nbk="envoyer">Envoyer les nouveautés</button>', r["nouveautes"])
@@ -122,9 +139,9 @@ class LigneTest(Front):
                   V.ligneHTML(vue([doc("1")], { connecte: false }), 105, { message: "<b>refusé</b>" }),
                   V.ligneHTML(vue([doc("1")], { lien: 'x" onmouseover="y', occupees: 0 }), 105)]);
         """)
-        self.assertIn("Ce notebook n'existe plus.", r[0])
+        self.assertIn("Ton notebook n'est plus accessible.", net(r[0]))
         self.assertNotIn("contient", r[0])
-        self.assertIn('data-nbk="voir"', r[0])
+        self.assertIn('data-nbk="nouveau">Créer un nouveau notebook</button>', r[0])
         self.assertIn("&lt;b&gt;refusé", r[1])
         self.assertIn('href="x&quot; onmouseover=&quot;y"', r[2])
 
@@ -165,25 +182,6 @@ class LigneTest(Front):
                     dire([z.innerHTML, appels.length]);
                 """ % reponse)
                 self.assertEqual(r, ["", 1])
-
-    def test_ouvrir_un_notebook_a_jour_le_reverifie(self):
-        # La ligne « à jour » n'a qu'un lien : sans cette relecture, un notebook supprimé resterait « à jour » pour toujours.
-        r = self.node("""
-            const base = vue([doc("1", "envoye")], { lien: "about:blank", occupees: 1 });
-            routes["/api/notebook/cours"] = (chemin) => (chemin.includes("verifier=1")
-              ? { ...base, panne: { code: "introuvable", message: "Ce notebook n'existe plus." } } : base);
-            const z = zone();
-            ligneNotebook(z, COURS);
-            await jusqua(() => z.innerHTML);
-            const avant = z.innerHTML, sans_clic = appels.length;
-            z.clic("ouvrir");
-            await jusqua(() => z.innerHTML.includes("existe plus"));
-            dire({ avant, apres: z.innerHTML, sans_clic, appels, fenetres: fenetres.length });
-        """)
-        self.assertIn('data-nbk="ouvrir"', r["avant"])
-        self.assertIn('data-nbk="voir"', r["apres"])                 # de quoi ouvrir la fenêtre
-        self.assertEqual(r["sans_clic"], 1)
-        self.assertEqual(r["appels"][1:], ["GET /api/notebook/cours?id=105&verifier=1"])
 
     def test_connecter_revient_sur_la_matiere(self):
         r = self.node("""
@@ -524,6 +522,7 @@ class FenetreTest(Front):
         r = self.node("""
             documents = [doc("1", "envoye")];
             autres = { lien: "about:blank", occupees: 1 };
+            D.reglages.intervalle = 0;                          // plus de 10 s entre la ligne et la fenêtre
             const z = zone();
             ligneNotebook(z, COURS);
             await jusqua(() => z.innerHTML);
@@ -545,7 +544,7 @@ class FenetreTest(Front):
         self.assertIn("contient 1 document.", r["avant"])
         self.assertIn("Ce notebook n'existe plus.", r["ecran"])
         self.assertIn("Créer un nouveau notebook", r["ecran"])
-        self.assertIn("n'existe plus", r["apres"])
+        self.assertIn("n'est plus accessible", r["apres"])
         self.assertEqual((r["refuse"], r["confirmations"]), (0, 2))
         self.assertIn("Envoyer 1 document", r["choix"])
         self.assertIn("1 document peut aller", r["ligne"])
@@ -562,7 +561,7 @@ class FenetreTest(Front):
             dire([f.corps, V.ligneHTML(D.connu(105), 105, { perdu: D.perdu(105) })]);
         """)
         self.assertIn("Ce notebook n", r[0])
-        self.assertIn("Ce notebook n'existe plus.", r[1])
+        self.assertIn("Ton notebook n'est plus accessible.", r[1])
 
     def test_reessayer_renvoie_les_echecs_et_les_pas_encore_partis(self):
         r = self.node("""

@@ -4,7 +4,7 @@
 
 Établissement pris en charge pour l'instant : **Université Côte d'Azur · IUT Nice Côte d'Azur**. D'autres pourront s'ajouter : voir [Ajouter un établissement](#ajouter-un-établissement).
 
-Tout tourne **sur ton ordinateur**. Rien n'est envoyé ailleurs que vers Moodle, ADE, la passerelle de notes de l'IUT et Microsoft (pour les mails).
+Tout tourne **sur ton ordinateur**. Rien n'est envoyé ailleurs que vers Moodle, ADE, la passerelle de notes de l'IUT et Microsoft (pour les mails). Si tu mets en place [Gemini Notebook](#gemini-notebook-facultatif), les documents de cours que tu choisis partent aussi chez Google.
 
 ---
 
@@ -130,7 +130,8 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou dans
 - **Couleurs des matières** : une couleur par matière, et **Couleurs par défaut**. La section repliée **Avancé** permet de modifier les motifs qui reconnaissent chaque matière.
 - **Affichage** : thème (système, clair, sombre) et cours Moodle à masquer (un mot par ligne).
 - **Avancé** : durées de cache et port (pris en compte au prochain lancement).
-- **Tout effacer de cet ordinateur** : supprime la session, les jetons, les documents préparés pour réviser et tous les réglages ; l'assistant revient.
+- **Gemini Notebook** : seulement après [sa mise en place](#gemini-notebook-facultatif). État du compte Google, **Connecter** ou **Déconnecter**.
+- **Tout effacer de cet ordinateur** : supprime la session, les jetons, les documents préparés pour réviser et tous les réglages ; l'assistant revient. L'identifiant de ton projet Google, s'il y en a un, reste.
 
 ![Page Réglages](docs/captures/reglages.png)
 
@@ -184,6 +185,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - **Depuis ta dernière visite** : en haut d'Aujourd'hui, ce qui a changé depuis la dernière fois : salle, cours ajouté, annulé ou déplacé (14 prochains jours), nouvelle note (sans sa valeur), devoir, date limite, document. Un clic mène au bon endroit ; **C'est vu** vide le bloc, et chaque ligne s'efface au bout de 7 jours. À la toute première visite, il n'y a rien à comparer : le bloc n'apparaît pas.
 - **Préparer un DS** : depuis la carte « DS à venir » ou la bulle d'un DS dans le planning. Le compte à rebours et les séances qu'il te reste, les documents du cours à cocher au fur et à mesure (annales d'abord), et un curseur qui montre ce que ta note changerait dans la matière et dans chaque UE. Les cases « Revu » restent sur ton ordinateur ; rien n'est envoyé.
 - **Réviser avec mon IA** : sur la page d'un DS. Choisis un quiz, une fiche, un DS blanc ou une explication, coche les documents : l'application les télécharge dans un dossier, copie une consigne que tu peux modifier, et ouvre le dossier. Tu glisses les fichiers dans l'IA que tu utilises déjà (ChatGPT, Claude, Gemini, Le Chat…) et tu colles la consigne. L'application n'appelle aucune IA et ne lui envoie rien. L'IA peut se tromper, et ces documents appartiennent à tes profs : ne les publie pas.
+- **Réviser dans mon notebook** : sur la page d'un DS, si la matière a un notebook. Voir [Gemini Notebook](#gemini-notebook-facultatif).
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
 - **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
@@ -193,6 +195,56 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 **Quand un service tombe** (Moodle, ADE, passerelle de notes ou Outlook), la barre latérale le marque « indisponible » et les autres continuent de marcher. La page garde ce qu'elle avait déjà chargé, avec « Service indisponible, données de 14h32 » et un bouton **Réessayer**. Ces données restent en mémoire : elles disparaissent quand tu te déconnectes ou quittes Amphi Buddy. Une panne ne ferme pas ta session. Le mot de passe des notes n'est redemandé que si tu as relancé Amphi Buddy.
 
+## Gemini Notebook (facultatif)
+
+Gemini Notebook est le service de Google qui répond à des questions à partir de tes propres documents. Amphi Buddy y range les documents d'une matière dans un notebook à son nom, puis te prépare la consigne pour réviser avec. Tant que la mise en place n'est pas faite, rien n'apparaît et rien n'est contacté.
+
+### Mise en place (une seule fois)
+
+Il te faut **ton propre projet Google Cloud** : il est gratuit, et tu n'as pas à activer la facturation. Utilise **le même compte Google** à toutes les étapes.
+
+1. Ouvre une fois [notebook.google.com](https://notebook.google.com) avec ce compte.
+2. Ouvre [la page d'authentification en mode Personnel](https://console.cloud.google.com/auth/overview/personal) : crée un projet, puis un client de type **Application de bureau**. Laisse décochée la case sur les agents IA. Seul le compte qui crée le projet pourra se connecter, et ce choix ne se change pas ensuite.
+3. Télécharge le fichier `client_secret….json` tout de suite : Google ne remontre pas le code secret.
+4. Active [l'API Gemini Notebook](https://console.cloud.google.com/apis/library/notebook.googleapis.com) **dans ce même projet** (vérifie son nom en haut de la page).
+5. Enregistre le fichier dans Amphi Buddy, avec les sources :
+
+   ```powershell
+   py dashboard.py --client-google "C:\chemin\vers\client_secret….json"
+   ```
+
+   Sur macOS et Linux, remplace `py` par `python3`. Avec l'application Windows, dans son dossier : `.\amphi-buddy.exe --client-google "C:\chemin\vers\client_secret….json"` (elle n'affiche rien quand c'est réussi, et une page d'erreur sinon). Tu peux ensuite supprimer le fichier téléchargé.
+6. Recharge Amphi Buddy, puis **Réglages → Gemini Notebook → Connecter**.
+
+Google peut retirer l'accès après environ six mois sans utilisation : reconnecte-toi.
+
+### S'en servir
+
+- **Ressources**, sur une matière : **Créer mon notebook** ouvre la liste des documents. Coche (ou **Tout cocher**), puis **Envoyer**. L'envoi continue si tu fermes la fenêtre.
+- Quand le prof ajoute ou remplace un document, **Envoyer les nouveautés** le propose. Une version remplacée est envoyée à côté de l'ancienne, que tu retires toi-même dans Gemini Notebook.
+- **Envoyer tout seul les nouveaux documents** (dans la même fenêtre, désactivé au départ) : ils partent quand tu ouvres la matière dans Ressources ou la page d'un de ses DS, y compris ceux que tu avais décochés. Les documents modifiés ne partent jamais tout seuls.
+- **Page d'un DS** : **Réviser dans mon notebook** prépare un quiz, une fiche, un DS blanc ou une explication. La consigne est copiée et ton notebook s'ouvre : colle-la avec **Ctrl+V**.
+- Si tu supprimes un notebook chez Google, Amphi Buddy le signale et te propose d'en créer un nouveau. Il ne l'oublie jamais sans te demander.
+
+### Ce qui part chez Google
+
+Les fichiers des documents de cours que tu coches, leur nom, et le nom de la matière (dans le titre du notebook). **Jamais** tes notes, tes mails, ton nom, ton identifiant ni tes rendus. Ces documents appartiennent à tes profs : ne partage pas ton notebook publiquement. La consigne, elle, c'est toi qui la colles.
+
+Amphi Buddy ne liste, n'affiche et ne modifie jamais tes autres notebooks.
+
+### Ce qui n'est pas possible
+
+- Supprimer un document ou un notebook depuis Amphi Buddy.
+- Poser une question au notebook depuis Amphi Buddy : tu colles la consigne chez Google.
+- Envoyer plus de 50 documents dans un notebook avec l'offre gratuite, ou un fichier de plus de 200 Mo. Formats acceptés : PDF, Word, PowerPoint, ODT, RTF, EPUB, texte, Markdown et CSV.
+
+### Tout retirer
+
+1. **Réglages → Gemini Notebook → Déconnecter** retire l'accès chez Google (tu peux aussi le faire sur [myaccount.google.com/permissions](https://myaccount.google.com/permissions)).
+2. Supprime tes notebooks sur [notebook.google.com](https://notebook.google.com) : ils restent à toi.
+3. Supprime `google_client.json` de [ton dossier de données](#où-sont-mes-données-) (**Tout effacer** le garde). La section et les boutons disparaissent.
+4. Supprime le projet dans [la console Google Cloud](https://console.cloud.google.com/cloud-resource-manager).
+
 ## Sécurité
 
 - Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes qui ne viennent pas de `localhost`.
@@ -201,9 +253,10 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - Pour « Depuis ta dernière visite », ton navigateur garde sur cet ordinateur ce que tu as déjà vu : titres, horaires et salles de tes cours, dates limites, identifiants des devoirs, documents et notes. **Jamais la valeur d'une note.** C'est séparé par compte, et **Tout effacer de cet ordinateur** le supprime.
 - **Réviser avec mon IA** : la consigne contient la matière, le DS, les noms des fichiers et, seulement si tu coches la case, tes notes dans cette matière. Jamais ton nom, ton identifiant, ton groupe, ton classement, ton mail ni ton lien ADE. Relis-la quand même : un nom de fichier ou un titre écrit par un prof y est repris tel quel. Les liens vers les IA ouvrent leur page d'accueil, sans rien dans l'adresse.
 - Les documents préparés sont dans le sous-dossier `revisions` de ton dossier de données, un dossier par DS : 20 fichiers et 200 Mo au maximum, uniquement depuis ton Moodle. Préparer à nouveau le même DS remplace tout le contenu de son dossier, y compris ce que tu y aurais ajouté.
+- **Gemini Notebook** : l'identifiant de ton projet (`google_client.json`), les jetons Google (`google_token.json`, gardés comme ceux de Moodle et d'Outlook) et le suivi des envois (`notebooks.json`) restent dans ton dossier de données. **Se déconnecter** d'Amphi Buddy arrête l'envoi en cours et efface les jetons ; le suivi reste.
 - Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
-- Les routes qui arrêtent l'application, créent un raccourci ou préparent un dossier de révision (`/api/quit`, `/api/raccourci`, `/api/reviser`, `/api/reviser/ouvrir`) exigent un en-tête `Origin` local : aucun site web ne peut les déclencher.
-- Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal et ton `config.py`).
+- Les routes qui arrêtent l'application, créent un raccourci ou préparent un dossier de révision (`/api/quit`, `/api/raccourci`, `/api/reviser`, `/api/reviser/ouvrir`) exigent un en-tête `Origin` local, comme toutes les actions sur Gemini Notebook : aucun site web ne peut les déclencher.
+- Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal, ton `config.py` et `google_client.json`).
 - **Ancienne installation** : si tu utilisais les sources avec un dossier `.cache/`, il est déplacé une seule fois vers le dossier de données au premier lancement (noté dans le journal). Rien à refaire.
 
 ## Dépannage
@@ -239,6 +292,8 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 | `--demo --setup` | L'assistant de premier lancement, en démo (le lien ADE fictif est accepté). |
 | `--demo --panne notes` | Simule un service en panne : `notes`, `moodle`, `ade` ou `mail`. `notes:20` : la panne commence après 20 s (le temps de charger les données) ; `notes:20-60` : le service revient à 60 s. |
 | `--demo --interdit remise` | Simule un Moodle qui refuse une étape du dépôt : `envoi`, `brouillon` ou `remise`. |
+| `--demo --notebook` | Gemini Notebook simulé, sans compte Google. Ouvrir `/api/notebook/demo/supprimer` fait comme si les notebooks avaient été supprimés chez Google. |
+| `--client-google "CHEMIN"` | Enregistre l'identifiant de ton projet Google Cloud ([Gemini Notebook](#gemini-notebook-facultatif)), puis quitte. |
 | `--no-browser` | N'ouvre pas le navigateur. |
 | `--port 8800` | Port pour ce lancement seulement. |
 | `--verbose` | Journal détaillé : chaque requête (sans clés ni jetons) dans la console et dans `amphi-buddy.log`. |

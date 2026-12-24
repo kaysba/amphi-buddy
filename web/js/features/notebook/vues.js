@@ -1,5 +1,5 @@
-/* Gemini Notebook depuis Ressources : le HTML de la ligne et des écrans de la fenêtre (les clics sont dans entree.js et modale.js).
-   Sans DOM : tests/test_notebook_front.py. */
+/* Gemini Notebook : le HTML de la ligne de Ressources, du bloc de la page d'un DS et des écrans de la fenêtre d'envoi (les
+   clics sont dans entree.js, modale.js et choix.js). Sans DOM : tests/test_notebook_front.py. */
 import { skel } from "../../core/api.js";
 import { esc } from "../../core/dom.js";
 import { icon } from "../../core/icons.js";
@@ -17,26 +17,41 @@ const s = (n) => (n > 1 ? "s" : "");
 const pl = (n, mot) => `${n} ${mot}${s(n)}`;
 const envoyable = (x) => x.etat !== "refuse" && x.etat !== "envoye" && x.etat !== "traitement";   // le serveur saute ceux déjà là
 const bouton = (action, texte, classe = "btn") => `<button class="${classe}" type="button" data-nbk="${action}">${texte}</button>`;
-const ouvrirCarnet = (lien, attributs = "") => `<a class="btn" href="${esc(lien)}" target="_blank" rel="noopener noreferrer"${attributs}>${icon("external")}Ouvrir mon notebook</a>`;
+export const ouvrirCarnet = (lien) => `<a class="btn" href="${esc(lien)}" target="_blank" rel="noopener noreferrer">${icon("external")}Ouvrir mon notebook</a>`;
 const anciens = (d) => (d.anciens.length ? `<p class="nbk-note">Retire l'ancienne version dans Gemini Notebook : ${d.anciens.map((t) => esc(t)).join(", ")}</p>` : "");
 
-/* ── La ligne sous le titre ────────────────────────────── */
+/* ── La ligne et le bloc de la page DS ─────────────────── */
+const enLigne = (phrase, actions, erreur = "") => `<div class="nbk-ligne"><p>${phrase}</p><div class="nbk-actions">${actions}</div>${erreur ? `<p class="check bad" role="alert">${esc(erreur)}</p>` : ""}</div>`;
+const disparu = () => enLigne("Ton notebook n'est plus accessible.", bouton("nouveau", "Créer un nouveau notebook"));
+const enRoute = (e, ident) => e?.etat === "en_cours" && e.cours === ident;
+const suivreEnvoi = (e) => enLigne(avance(e), bouton("voir", "Voir"));
+function nouveautes({ compte: { nouveaux, modifies } }) {
+  const quoi = [nouveaux ? `${nouveaux} ${nouveaux > 1 ? "nouveaux" : "nouveau"}` : "", modifies ? pl(modifies, "modifié") : ""].filter(Boolean).join(", ");
+  return quoi ? `${quoi}.` : "";
+}
+
 export function ligneHTML(d, ident, { perdu = false, message = "" } = {}) {
   const acceptes = d.documents.filter((x) => x.etat !== "refuse").length;
   if (!acceptes) return "";
-  const rendre = (phrase, actions, erreur = "") => `<div class="nbk-ligne"><p>${phrase}</p><div class="nbk-actions">${actions}</div>${erreur ? `<p class="check bad" role="alert">${esc(erreur)}</p>` : ""}</div>`;
-  if (!d.connecte) return rendre("Révise cette matière avec Gemini Notebook.", bouton("connecter", "Connecter"), message);
-  const e = d.envoi;
-  if (e?.etat === "en_cours" && e.cours === ident) return rendre(`Envoi : ${e.faits} sur ${e.total}.`, bouton("voir", "Voir"));
-  if (!d.lien) return rendre(`${pl(acceptes, "document")} ${acceptes > 1 ? "peuvent" : "peut"} aller dans Gemini Notebook.`, bouton("creer", "Créer mon notebook"));
-  if (perdu) return rendre("Ce notebook n'existe plus.", bouton("voir", "Voir"));
-  const { nouveaux, modifies } = d.compte;
-  const carnet = ouvrirCarnet(d.lien, ' data-nbk="ouvrir"');
-  if (nouveaux || modifies) {
-    const quoi = [nouveaux ? `${nouveaux} ${nouveaux > 1 ? "nouveaux" : "nouveau"}` : "", modifies ? pl(modifies, "modifié") : ""].filter(Boolean);
-    return rendre(`${quoi.join(", ")}.`, carnet + bouton("envoyer", "Envoyer les nouveautés"));
-  }
-  return rendre(d.occupees ? `Ton notebook contient ${pl(d.occupees, "document")}.` : "Ton notebook ne contient pas encore de document.", carnet);
+  if (!d.connecte) return enLigne("Révise cette matière avec Gemini Notebook.", bouton("connecter", "Connecter"), message);
+  if (enRoute(d.envoi, ident)) return suivreEnvoi(d.envoi);
+  if (!d.lien) return enLigne(`${pl(acceptes, "document")} ${acceptes > 1 ? "peuvent" : "peut"} aller dans Gemini Notebook.`, bouton("creer", "Créer mon notebook"));
+  if (perdu) return disparu();
+  const quoi = nouveautes(d);
+  if (quoi) return enLigne(quoi, ouvrirCarnet(d.lien) + bouton("envoyer", "Envoyer les nouveautés"));
+  return enLigne(d.occupees ? `Ton notebook contient ${pl(d.occupees, "document")}.` : "Ton notebook ne contient pas encore de document.",
+    ouvrirCarnet(d.lien) + bouton("voir", "Voir les documents", "btn ghost"));
+}
+
+// Page d'un DS : rien tant que la matière n'a pas de notebook.
+export function dsHTML(d, ident, { perdu = false } = {}) {
+  if (!d.lien) return "";
+  if (perdu) return disparu();
+  const reviser = bouton("reviser", "Réviser dans mon notebook", "btn primary");
+  if (!d.connecte) return reviser;
+  if (enRoute(d.envoi, ident)) return reviser + suivreEnvoi(d.envoi);
+  const quoi = nouveautes(d);
+  return reviser + (quoi ? enLigne(quoi, bouton("envoyer", "Envoyer les nouveautés")) : "");
 }
 
 /* ── La fenêtre ────────────────────────────────────────── */
@@ -60,7 +75,8 @@ export const introuvableHTML = () => ({
 });
 
 /* ── Choix ─────────────────────────────────────────────── */
-export const aEnvoyer = (d, choix) => d.documents.filter((x) => choix.has(x.cle) && envoyable(x)).map((x) => x.cle);
+export const cochables = (d) => d.documents.filter(envoyable).map((x) => x.cle);
+export const aEnvoyer = (d, choix) => cochables(d).filter((cle) => choix.has(cle));
 
 export function compte(d, choix) {
   const n = aEnvoyer(d, choix).length;
@@ -77,6 +93,14 @@ function ligne(x, coche) {
     <span>${esc(x.titre)}<span class="rev-petit">${esc(infos)}</span></span></label>`;
 }
 
+export const AUTO_NOTE = "Les nouveaux documents que tu décoches ici partiront aussi.";
+const outil = (action, texte, inutile) => `<button class="btn ghost" type="button" data-nbk="${action}" aria-disabled="${inutile}">${texte}</button>`;
+function autoHTML(d) {
+  if (!d.lien && !d.auto) return "";     // un notebook oublié laisse le réglage actif : il doit rester visible
+  return `<div><label class="rev-case"><input type="checkbox" id="nbk-auto"${d.auto ? " checked" : ""}><span>Envoyer tout seul les nouveaux documents de cette matière<span class="rev-petit">Ils partent quand tu ouvres la matière dans Ressources ou la page d'un de ses DS.</span></span></label>
+      <p class="rev-petit nbk-auto-note" id="nbk-auto-note"${d.auto ? "" : " hidden"}>${AUTO_NOTE}</p></div>`;
+}
+
 export function choixHTML(d, choix, { autre = false } = {}) {
   const c = compte(d, choix);
   const groupes = GROUPES.map(([cat, label]) => {
@@ -86,7 +110,8 @@ export function choixHTML(d, choix, { autre = false } = {}) {
   return {
     corps: `${d.panne ? `<div class="err">${esc(d.panne.message)}<p>${bouton("recharger", "Réessayer")}</p></div>` : ""}
       ${autre ? '<p class="nbk-note">Un envoi est en cours pour une autre matière : attends qu\'il finisse.</p>' : ""}
-      <div class="rev-docs">${groupes}</div>${anciens(d)}
+      <div class="nbk-outils">${outil("tout", "Tout cocher", c.n === cochables(d).length)}${outil("rien", "Tout décocher", !c.n)}</div>
+      <div class="rev-docs">${groupes}</div>${anciens(d)}${autoHTML(d)}
       <p class="rev-petit">Ces documents partent chez Google, dans ton compte. Rien d'autre n'est envoyé. Ils appartiennent à tes profs : ne partage pas ton notebook publiquement.</p>`,
     pied: `<p class="rev-petit nbk-compte"><span id="nbk-compte">${c.phrase}</span> <span id="nbk-trop">${c.alerte}</span></p>${bouton("fermer", "Annuler")}
       <button class="btn primary" type="button" id="nbk-envoyer" data-nbk="envoyer"${!c.n || autre ? " disabled" : ""}>${c.bouton}</button>`,

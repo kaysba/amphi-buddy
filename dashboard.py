@@ -734,8 +734,12 @@ def api_notebook_envoi(_q, _force):
 
 
 def api_notebook_envoyer(payload):
+    """`auto` : l'envoi automatique, dont le serveur choisit les documents (envoi null s'il n'y a rien à faire)."""
     _exiger_google()
-    return {"envoi": notebooks.envoyer(_cours_demande(payload.get("cours")), payload.get("cles"))}
+    cours = _cours_demande(payload.get("cours"))
+    if payload.get("auto") is True:
+        return {"envoi": notebooks.envoyer_auto(cours)}
+    return {"envoi": notebooks.envoyer(cours, payload.get("cles"))}
 
 
 def api_notebook_annuler(_payload):
@@ -754,6 +758,12 @@ def api_notebook_auto(payload):
     _exiger_google()
     notebooks.auto(_cours_demande(payload.get("cours")), payload.get("actif"))
     return {"ok": True}
+
+
+def api_notebook_demo_supprimer(_q, _force):
+    """Démo seulement, à ouvrir à la main : voir ce que fait l'appli quand un notebook a disparu."""
+    google.supprimer_tout()
+    return {"message": "Notebooks de démo supprimés. Reviens sur l'onglet d'Amphi Buddy."}
 
 
 # POST qui exigent une session connectée (en plus des contrôles Host et Origin).
@@ -785,6 +795,8 @@ ROUTES = {
     "/api/notebook/cours": api_notebook_cours,
     "/api/notebook/envoi": api_notebook_envoi,
 }
+if MODE_NOTEBOOK:
+    ROUTES["/api/notebook/demo/supprimer"] = api_notebook_demo_supprimer
 
 
 class Serveur(ThreadingHTTPServer):
