@@ -9,6 +9,7 @@ import { setTheme, themeMode } from "../core/theme.js";
 import { bindMailConnect, mailConnect } from "../components/mail.js";
 import { adeForm, bindAdeForm, coursCount } from "../features/ade/form.js";
 import { bindApplication, sectionApplication } from "../features/appli/bureau.js";
+import { bindNotebook, sectionNotebook } from "../features/notebook/reglages.js";
 
 const SET_ORIGIN = { config: "vient de config.py", defaut: "valeur par défaut" };
 const originNote = (s, key) => (s.origine && SET_ORIGIN[s.origine[key]] && s.origine[key] === "config"
@@ -69,6 +70,8 @@ export async function viewSettings() {
       <div id="mail-box" hidden></div>
     </section>
 
+    ${me.notebook ? sectionNotebook(me.notebook) : ""}
+
     <section class="panel set-sec" aria-labelledby="set-colors"><h2 id="set-colors">Couleurs des matières</h2>
       <p class="set-help">La couleur sert dans le planning, les devoirs et les ressources.${originNote(s, "MATIERES")}</p>
       <ul class="subj-list">${matieres.map((m, i) => `<li><input type="color" value="${esc(m.couleur.toLowerCase())}" data-i="${i}" aria-label="Couleur de ${esc(m.nom || m.motif)}"><span>${esc(m.nom || m.motif)}</span></li>`).join("") || '<li class="muted">Aucune matière définie.</li>'}</ul>
@@ -100,13 +103,14 @@ export async function viewSettings() {
     ${me.application ? sectionApplication(me.application) : ""}
 
     <section class="panel set-sec danger-sec" aria-labelledby="set-wipe"><h2 id="set-wipe">Effacer</h2>
-      <p class="set-help">Supprime de cet ordinateur la session, les jetons Moodle et Outlook, les documents préparés pour réviser et tous les réglages (lien ADE, couleurs…). Le dashboard revient à l'assistant de premier lancement.</p>
+      <p class="set-help">Supprime de cet ordinateur la session, les jetons Moodle${me.notebook ? ", Outlook et Google" : " et Outlook"}, les documents préparés pour réviser et tous les réglages (lien ADE, couleurs…). Le dashboard revient à l'assistant de premier lancement.</p>
       <div class="set-actions"><button class="btn danger" type="button" id="wipe">Tout effacer de cet ordinateur</button></div>
     </section>
     </div>`;
 
   const fail = (e) => toast(e.message);
   bindApplication(main);
+  bindNotebook(main, viewSettings);
   $("#set-logout")?.addEventListener("click", logout);
 
   // Efface tout (session, jetons, réglages, y compris l'établissement) puis recharge : l'assistant repart de l'étape 1.
@@ -244,7 +248,7 @@ export async function viewSettings() {
   // Tout effacer
   $("#wipe").addEventListener("click", () => effacerTout({
     title: "Tout effacer de cet ordinateur ?",
-    text: "Session, jetons Moodle et Outlook, documents préparés pour réviser, lien ADE, couleurs et autres réglages seront supprimés. Il faudra refaire l'assistant.",
+    text: "Session, jetons Moodle" + (me.notebook ? ", Outlook et Google" : " et Outlook") + ", documents préparés pour réviser, lien ADE, couleurs et autres réglages seront supprimés. Il faudra refaire l'assistant.",
     ok: "Tout effacer",
   }));
 }

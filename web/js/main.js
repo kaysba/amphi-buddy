@@ -13,6 +13,7 @@ import { closeModal } from "./core/modal.js";
 import { avertirMiseAJour } from "./features/appli/bureau.js";
 import { installAdeClicks } from "./features/ade/modale.js";
 import { installDepotClicks, reprendreDepot, suspendreDepot } from "./features/depot/panel.js";
+import { retourNotebook } from "./features/notebook/reglages.js";
 import { newEvals, notesData } from "./features/notes/data.js";
 import { showLogin } from "./views/login.js";
 import { assistantInterrompu, reprendreAssistant, showAuth } from "./views/setup.js";
@@ -136,9 +137,11 @@ async function retourOutlook() {
   syncTheme();
   if (state.me.demo && !state.me.setup && state.me.loggedIn) $("#logout").hidden = true;
   await retourOutlook();
+  await retourNotebook();
   if (!state.me.loggedIn) {
-    showAuth(state.mailRetour);
+    showAuth(state.mailRetour || state.notebook?.message || "");
     state.mailRetour = "";
+    state.notebook = null;
     return;
   }
   demarrer();

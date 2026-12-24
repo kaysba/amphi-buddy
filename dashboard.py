@@ -10,7 +10,8 @@ Essai  :  python3 dashboard.py --demo           (données fictives)
                                                           notes:20 = la panne commence après 20 s)
           python3 dashboard.py --demo --interdit remise  (ce que Moodle refuse : envoi, brouillon ou remise)
 Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (crée le raccourci du bureau et du menu),
-          --check-moodle (affiche ce que Moodle autorise pour le dépôt, sans rien envoyer), --version.
+          --check-moodle (affiche ce que Moodle autorise pour le dépôt, sans rien envoyer), --version,
+          --client-google "CHEMIN" (enregistre l'identifiant de ton projet Google Cloud, pour Gemini Notebook).
 Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
 données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
@@ -48,8 +49,8 @@ CHECK_MOODLE = "--check-moodle" in sys.argv    # affiche ce que Moodle autorise,
 LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas importé par les tests)
 
 try:
-    from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal, pannes,  # noqa: E402
-                         raccourci, revisions, settings)
+    from sources import (appli, calendrier, chemins, common, demo, diagnostic, etablissements, journal,  # noqa: E402
+                         notebook_api, pannes, raccourci, revisions, settings)
     from sources.ade import ADE, MSG_CONSULTATION, MSG_PAS_EDT, NOT_SET as ADE_NOT_SET, sans_dates  # noqa: E402
     from sources.common import (ERREURS_RESEAU, UA, ServiceIndisponible, Session, SourceError,  # noqa: E402
                                 TTLCache, delete_secret, load_secret, parse_multipart, raison_reseau, save_secret,
@@ -57,6 +58,7 @@ try:
     from sources.defaults import DEFAULTS  # noqa: E402
     from sources.journal import LOG  # noqa: E402
     from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
+    from sources.notebook_api import Google, NonConnecte, RefusGoogle  # noqa: E402
     from sources.notes import Notes  # noqa: E402
     from sources.outlook import REFUS, Outlook, RefusOutlook, classer_refus  # noqa: E402
     from sources.pannes import PANNES, PANNES_DEMO, lire_pannes  # noqa: E402
@@ -139,11 +141,13 @@ moodle = Moodle(sso_session)
 notes = Notes(sso_session)
 ade = ADE()
 outlook = Outlook(mail_address)
+google = Google()
 cache = TTLCache()
 
 
 REMEMBER_FILE = "remember.json"
-SESSION_FILES = ("moodle_token.json", "outlook_token.json", REMEMBER_FILE, "assign_status.json")
+SESSION_FILES = ("moodle_token.json", "outlook_token.json", notebook_api.TOKEN_FILE, REMEMBER_FILE,
+                 "assign_status.json")
 
 
 def logged_in():
@@ -259,6 +263,7 @@ def api_logout():
     SESSION.update(ok=False, login="", prenom="", mail="")
     moodle.set_credentials("", "")
     outlook.oublier_demandes()
+    google.oublier_demandes()   # avant d'effacer les jetons : rien en cours ne les réécrit
     notes.forget()          # mot de passe et cookies de la passerelle
     sso_session.jar.clear()
     DEMO_STATE["mail"] = not DEMO_SETUP
@@ -271,9 +276,9 @@ def api_logout():
 
 def _effacer_donnees(dossier):
     """Vide le dossier de données (session, jetons, réglages). Restent le journal en cours (il est ouvert, et le masquage
-    n'y laisse aucun secret), les icônes des raccourcis et le config.py de l'utilisateur, qui ne sont pas des données de
-    session. Le dossier lui-même est supprimé s'il ne reste rien."""
-    gardes = (journal.FICHIER, chemins.SLUG + ".", "config.py")
+    n'y laisse aucun secret), les icônes des raccourcis, le config.py de l'utilisateur et l'identifiant de son projet Google
+    (Google ne remontre pas son code), qui ne sont pas des données de session. Le dossier est supprimé s'il ne reste rien."""
+    gardes = (journal.FICHIER, chemins.SLUG + ".", "config.py", notebook_api.CLIENT_FILE)
     try:
         noms = os.listdir(dossier)
     except OSError:
@@ -517,6 +522,8 @@ def api_me(_q):
     if logged_in():
         me["settings"] = _settings_publics()
         me["reperes"] = _reperes()
+        if _google_disponible():      # sans identifiant Google, la page ne voit rien
+            me["notebook"] = {"connecte": google.connecte()}
     return me
 
 
@@ -652,6 +659,44 @@ def api_mail_disconnect(_payload):
     return {"ok": True}
 
 
+# ── Gemini Notebook ─────────────────────────────────────────
+def _google_disponible():
+    """Jamais en démo : elle ne contacte personne, même si tu as un identifiant Google."""
+    return not DEMO and google.disponible()
+
+
+def _exiger_google():
+    if not _google_disponible():
+        err = SourceError("Gemini Notebook n'est pas configuré.")
+        err.status = 404
+        raise err
+
+
+def retour_notebook(adresse):
+    """Google renvoie vers « / » avec un state qui commence par « nb. ». Renvoie « ok » ou une clé de notebook_api.REFUS."""
+    if not logged_in():
+        return "session"
+    try:
+        _exiger_google()
+        google.finir(adresse)
+    except RefusGoogle as e:
+        return e.refus
+    except Exception as e:  # noqa: BLE001 — réseau coupé, disque plein… : la page le dit, le journal garde le détail
+        LOG.warning("[notebook] connexion impossible : %s", e)
+        return "echec"
+    return "ok"
+
+
+def api_notebook_connexion(_payload):
+    _exiger_google()
+    return {"url": google.auth_url(PORT_ACTUEL[0])}
+
+
+def api_notebook_deconnexion(_payload):
+    _exiger_google()
+    return {"ok": True, "revoque": google.deconnecter()}
+
+
 # POST qui exigent une session connectée (en plus des contrôles Host et Origin).
 POST_ROUTES = {
     "/api/notes/login": lambda p: api_notes_login(p),
@@ -663,6 +708,8 @@ POST_ROUTES = {
     "/api/calendar/key": api_calendar_key,
     "/api/reviser": api_reviser,
     "/api/reviser/ouvrir": api_reviser_ouvrir,
+    "/api/notebook/connexion": api_notebook_connexion,
+    "/api/notebook/deconnexion": api_notebook_deconnexion,
 }
 
 ROUTES = {
@@ -698,8 +745,9 @@ class Serveur(ThreadingHTTPServer):
 
 # POST réservés à la page elle-même : l'en-tête Origin est obligatoire (voir do_POST).
 POST_ORIGINE_OBLIGATOIRE = ("/api/quit", "/api/raccourci")
-# Même exigence, plus la session et un corps JSON : ces routes écrivent des fichiers ou ouvrent un dossier.
-POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir")
+# Même exigence, plus la session et un corps JSON : ces routes écrivent des fichiers, ouvrent un dossier ou touchent au
+# compte Google.
+POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir", "/api/notebook/connexion", "/api/notebook/deconnexion")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -739,6 +787,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "Emploi du temps pas encore configuré.", "code": "ade_not_set"}, 409)
         if msg == "NOT_CONNECTED":
             return self._json({"error": "Outlook n'est pas connecté.", "code": "mail_not_connected"}, 401)
+        if isinstance(e, NonConnecte):
+            return self._json({"error": msg, "code": "notebook_not_connected"}, 401)
         if isinstance(e, ServiceIndisponible):
             LOG.warning("%s", msg)
             return self._json({"error": msg, "code": "service_indisponible"}, e.status)
@@ -757,10 +807,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(appli.ping())
         if url.path == CALENDAR_PATH:   # lu par un agenda, sans session : la clé suffit
             return self._calendar(q)
-        if url.path == "/" and "state" in q and ("code" in q or "error" in q):   # retour de Microsoft
+        if url.path == "/" and "state" in q and ("code" in q or "error" in q):   # retour de Google ou de Microsoft
+            if q["state"][0].startswith(notebook_api.PREFIXE_STATE):
+                return self._rediriger(f"/?notebook={retour_notebook(self.path)}#/reglages")
             return self._rediriger(f"/?outlook={retour_outlook(self.path)}#/mails")
         if url.path == "/api/mail/retour":   # publique : textes fixes, lisibles même si la session a expiré
             return self._json({"message": REFUS.get(q.get("code", [""])[0], REFUS["echec"])})
+        if url.path == "/api/notebook/retour":   # idem
+            textes = notebook_api.REFUS
+            return self._json({"message": textes.get(q.get("code", [""])[0], textes["echec"])})
         depot_get = re.fullmatch(r"/api/assignments/(\d+)/depot", url.path)
         if (url.path in ROUTES or depot_get or url.path in ("/api/file", "/api/notes/pdf")) and not logged_in():
             return self._json({"error": "Connecte-toi d'abord.", "code": "login_required"}, 401)
@@ -1154,6 +1209,17 @@ def main():
         if sys.stdout is None:
             _fatal("--check-moodle s'affiche dans un terminal : lance-le avec les sources (python3 dashboard.py --check-moodle).")
         sys.exit(diagnostic.lancer(demo.capacites() if DEMO else None))
+    if "--client-google" in sys.argv:
+        if DEMO:
+            _fatal("--client-google ne marche pas en démo : la démo n'écrit rien chez toi.")
+        suite = sys.argv[sys.argv.index("--client-google") + 1:]
+        try:
+            notebook_api.enregistrer_client(suite[0] if suite else "")
+        except SourceError as e:
+            _fatal(str(e))
+        LOG.info("Identifiant du projet Google enregistré.")
+        print("\n  Identifiant enregistré. Tu peux supprimer le fichier téléchargé.\n")
+        return
     if "--raccourci" in sys.argv:
         try:
             crees = raccourci.creer()
