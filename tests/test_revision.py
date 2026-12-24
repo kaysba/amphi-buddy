@@ -292,6 +292,47 @@ class FinEnvoiTest(Court):
         for cas in ("echec", "arrete", "sans"):
             self.assertNotIn('data-nbk="reviser"', r[cas]["pied"], cas)
 
+    def test_avec_un_echec_reviser_passe_devant_reessayer_des_qu_un_document_est_pret(self):
+        r = self.node("""
+            const d = vue([doc("1", "envoye"), doc("2")], { lien: "about:blank" });
+            dire({ partiel: V.finHTML(d, envoi({ 1: "envoye", 2: "echec" }, "fini")),
+                   aucun: V.finHTML(d, envoi({ 1: "traitement", 2: "echec" }, "fini")),
+                   sans: V.finHTML({ ...d, lien: null }, envoi({ 1: "envoye", 2: "echec" }, "fini")),
+                   panne: V.finHTML(d, envoi({ 1: "envoye", 2: "en_attente" }, "panne")) });
+        """)
+        pied = r["partiel"]["pied"]
+        secondaire = '<button class="btn" type="button" data-nbk="reessayer">Réessayer</button>'
+        principal = '<button class="btn primary" type="button" data-nbk="reviser">Réviser</button>'
+        self.assertIn(secondaire, pied)
+        self.assertIn(principal, pied)
+        self.assertLess(pied.index(secondaire), pied.index(principal), "le principal reste à droite")
+        for cas in ("aucun", "sans", "panne"):
+            self.assertIn('class="btn primary" type="button" data-nbk="reessayer">Réessayer</button>', r[cas]["pied"], cas)
+            self.assertNotIn('data-nbk="reviser"', r[cas]["pied"], cas)
+
+    def test_apres_un_envoi_partiel_les_deux_boutons_marchent(self):
+        for action, attendu in (("reviser", {"fenetres": 2, "envois": [["1", "2"]]}),
+                                ("reessayer", {"fenetres": 1, "envois": [["1", "2"], ["2"]]})):
+            with self.subTest(action=action):
+                r = self.node("""
+                    const partis = [];
+                    routes["/api/notebook/cours"] = () => (partis.length
+                        ? vue([doc("1", "envoye"), doc("2")], { lien: "about:blank", occupees: 1 }) : vue([doc("1"), doc("2")]));
+                    routes["/api/notebook/envoyer"] = () => {
+                        partis.push(corps.at(-1).cles);
+                        return { envoi: envoi({ 1: "envoye", 2: "echec" }, "fini") };
+                    };
+                    const f = fenetre();
+                    await jusqua(() => f.pied.includes("Envoyer 2"));
+                    f.clic("envoyer");
+                    await jusqua(() => f.pied.includes('data-nbk="reviser"'));
+                    f.clic(%s);
+                    await pause(60);
+                    dire({ fenetres: fenetres.length, envois: partis });
+                    fenetres.forEach((x) => x.box.isConnected && x.close());
+                """ % json.dumps(action))
+                self.assertEqual(r, attendu)
+
     def test_reviser_ferme_la_fenetre_et_ouvre_la_consigne(self):
         for ds, attendu in (("() => ({ title: 'DS2 - R3.06 Réseaux', s: new Date(2026, 11, 28, 8), e: new Date(2026, 11, 28, 10) })", True),
                             ("undefined", False)):

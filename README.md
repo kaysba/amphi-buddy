@@ -221,7 +221,7 @@ Google peut retirer l'accès après environ six mois sans utilisation : reconnec
 
 ### S'en servir
 
-- **Révision** ou **Ressources**, sur une matière : **Créer mon notebook** ouvre la liste des documents. Coche (ou **Tout cocher**), puis **Envoyer**. L'envoi continue si tu fermes la fenêtre. S'il a réussi, **Réviser** enchaîne sur la consigne.
+- **Révision** ou **Ressources**, sur une matière : **Créer mon notebook** ouvre la liste des documents. Coche (ou **Tout cocher**), puis **Envoyer**. L'envoi continue si tu fermes la fenêtre. Dès qu'un document est prêt, **Réviser** enchaîne sur la consigne ; **Réessayer** reste à côté pour ceux qui ont échoué.
 - Si Google n'est pas connecté, **Créer mon notebook** t'y emmène d'abord, puis la fenêtre de la matière s'ouvre au retour. Rien ne part sans que tu cliques sur **Envoyer**.
 - Quand le prof ajoute ou remplace un document, **Envoyer les nouveautés** le propose. Une version remplacée est envoyée à côté de l'ancienne, que tu retires toi-même dans Gemini Notebook.
 - **Envoyer tout seul les nouveaux documents** (dans la même fenêtre, désactivé au départ) : ils partent quand tu ouvres la matière dans Ressources ou la page d'un de ses DS, y compris ceux que tu avais décochés. Les documents modifiés ne partent jamais tout seuls.

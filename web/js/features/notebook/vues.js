@@ -158,13 +158,14 @@ export function finHTML(d, envoi) {
   const echecs = docs.filter((x) => x.etat === "echec"), fini = envoi.etat === "fini";
   const bilan = [prets ? `${pl(prets, "document")} prêt${s(prets)}.` : "", encore ? `Google en prépare encore ${encore}.` : ""].filter(Boolean).join(" ")
     || (fini && !echecs.length ? "Rien de nouveau à envoyer." : "");
-  const suite = fini ? (echecs.length ? SUITES.panne : d.lien ? ["reviser", "Réviser"] : null) : SUITES[envoi.etat];
+  const suite = fini ? (echecs.length ? SUITES.panne : null) : SUITES[envoi.etat];
+  const reviser = fini && d.lien && (prets || !echecs.length);    // même avec des échecs, dès qu'un document est prêt
   const aide = AIDES[envoi.aide];
   return {
     corps: `${fini ? "" : `<div class="err">${esc(envoi.message)}${aide ? `<p>${dehors(aide[1], aide[0])}</p>` : ""}</div>`}${bilan ? `<p class="nbk-bilan">${bilan}</p>` : ""}
       ${echecs.length ? `<ul class="nbk-echecs">${echecs.map((x) => `<li>${esc(x.titre)} : ${esc(x.raison || "échec")}</li>`).join("")}</ul>` : ""}
       ${anciens(d)}
       ${d.lien ? `<p>${ouvrirCarnet(d.lien)}</p><p class="rev-petit">Page introuvable ? Choisis le bon compte Google en haut à droite.</p>` : ""}`,
-    pied: fermer + (suite ? bouton(suite[0], suite[1], "btn primary") : ""),
+    pied: fermer + (suite ? bouton(suite[0], suite[1], reviser ? "btn" : "btn primary") : "") + (reviser ? bouton("reviser", "Réviser", "btn primary") : ""),
   };
 }
