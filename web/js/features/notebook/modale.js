@@ -4,7 +4,8 @@ import { lienRessources } from "../../core/cours.js";
 import { emit } from "../../core/events.js";
 import { confirmModal, openModal } from "../../core/modal.js";
 import { ecranChoix } from "./choix.js";
-import { RYTHME, aVoir, arreter, connecter, envoyer, noterEnvoi, oublier, perdu, relire, suivre, verifier, vientDEtreVerifie } from "./donnees.js";
+import { connecter } from "./connexion.js";
+import { RYTHME, aVoir, arreter, envoyer, noterConnexion, noterEnvoi, oublier, perdu, relire, suivre, verifier, vientDEtreVerifie } from "./donnees.js";
 import { ouvrirRevisionNotebook } from "./reviser.js";
 import { avance, cadreHTML, chargementHTML, connexionHTML, envoiHTML, erreurHTML, finHTML, introuvableHTML, libelle, lignesEnvoi } from "./vues.js";
 
@@ -47,7 +48,12 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
 
   function echec(e, ecran) {
     if (e.code === "login_required") { close(); emit("auth-required", EXPIREE); return; }
-    if (e.code === "notebook_not_connected") { montrer(connexionHTML({ panne: e })); return; }
+    if (e.code === "notebook_not_connected" || e.code === "notebook_expired") {
+      const expire = e.code === "notebook_expired";
+      noterConnexion({ connecte: false, expire });
+      montrer(connexionHTML({ panne: e, expire }));
+      return;
+    }
     if (ecran) { montrer(ecran); return; }
     const erreur = zone("#nbk-erreur");
     erreur.textContent = e.message;
@@ -142,6 +148,9 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
     }
   }
 
+  // Connecter, reconnecter après une expiration ou changer de compte : la même page de Google, puis retour ici.
+  const versGoogle = () => connecter(retour, cours.id, ouvrir).catch((e) => echec(e));
+
   const ACTIONS = {
     fermer: () => close(),
     recharger: () => charger(true),
@@ -161,7 +170,8 @@ export function ouvrirEnvoi(cours, { ouvrir = openModal, confirmer = confirmModa
         echec(e);
       }
     },
-    connecter: () => connecter(retour, cours.id).catch((e) => echec(e)),
+    connecter: versGoogle,
+    compte: versGoogle,
     reviser: () => { close(); ouvrirRevisionNotebook(cours, { ds: ds?.(), ouvrir, fermee }).catch((e) => toast(e.message, 8000)); },
     reconnecter: () => { close(); emit("auth-required", "Ta session Moodle a expiré. Reconnecte-toi."); },
     nouveau: async () => {

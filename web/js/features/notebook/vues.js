@@ -18,6 +18,9 @@ const AIDES = {
   activer: ["Activer dans Google Cloud", "https://console.cloud.google.com/apis/library/notebook.googleapis.com"],
 };
 
+export const EXPIREE = "Ta connexion à Google a expiré.";
+export const AUTRE_COMPTE = "Tu as peut-être choisi un autre compte Google.";
+
 const s = (n) => (n > 1 ? "s" : "");
 const pl = (n, mot) => `${n} ${mot}${s(n)}`;
 const envoyable = (x) => x.etat !== "refuse" && x.etat !== "envoye" && x.etat !== "traitement";   // le serveur saute ceux déjà là
@@ -28,7 +31,9 @@ const anciens = (d) => (d.anciens.length ? `<p class="nbk-note">Retire l'ancienn
 
 /* ── La ligne et le bloc de la page DS ─────────────────── */
 const enLigne = (phrase, actions, erreur = "") => `<div class="nbk-ligne"><p>${phrase}</p><div class="nbk-actions">${actions}</div>${erreur ? `<p class="check bad" role="alert">${esc(erreur)}</p>` : ""}</div>`;
-const disparu = () => enLigne("Ton notebook n'est plus accessible.", bouton("nouveau", "Créer un nouveau notebook"));
+const disparu = () => enLigne(`Ton notebook n'est plus accessible. ${AUTRE_COMPTE}`,
+  bouton("nouveau", "Créer un nouveau notebook") + bouton("compte", "Changer de compte", "btn ghost"));
+const reconnecter = () => enLigne(EXPIREE, bouton("connecter", "Reconnecter"));
 const enRoute = (e, ident) => e?.etat === "en_cours" && e.cours === ident;
 const suivreEnvoi = (e) => enLigne(avance(e), bouton("voir", "Voir"));
 function nouveautes({ compte: { nouveaux, modifies } }) {
@@ -40,7 +45,11 @@ export function ligneHTML(d, ident, { perdu = false, message = "" } = {}) {
   const acceptes = d.documents.filter((x) => x.etat !== "refuse").length;
   if (!acceptes) return "";
   const aCreer = (erreur) => enLigne(`${pl(acceptes, "document")} ${acceptes > 1 ? "peuvent" : "peut"} aller dans Gemini Notebook.`, bouton("creer", "Créer mon notebook"), erreur);
-  if (!d.connecte) return d.lien ? enLigne("Révise cette matière avec Gemini Notebook.", bouton("connecter", "Connecter"), message) : aCreer(message);
+  if (!d.connecte) {
+    if (!d.lien) return aCreer(message);
+    return d.expire ? enLigne(EXPIREE, bouton("connecter", "Reconnecter"), message)
+      : enLigne("Révise cette matière avec Gemini Notebook.", bouton("connecter", "Connecter"), message);
+  }
   if (enRoute(d.envoi, ident)) return suivreEnvoi(d.envoi);
   if (!d.lien) return aCreer();
   if (perdu) return disparu();
@@ -55,7 +64,7 @@ export function dsHTML(d, ident, { perdu = false } = {}) {
   if (!d.lien) return "";
   if (perdu) return disparu();
   const reviser = bouton("reviser", "Réviser dans mon notebook", "btn primary");
-  if (!d.connecte) return reviser;
+  if (!d.connecte) return reviser + (d.expire ? reconnecter() : "");
   if (enRoute(d.envoi, ident)) return reviser + suivreEnvoi(d.envoi);
   const quoi = nouveautes(d);
   return reviser + (quoi ? enLigne(quoi, bouton("envoyer", "Envoyer les nouveautés")) : "");
@@ -72,13 +81,15 @@ export const cadreHTML = () => `<header class="modal-head"><div><h2 id="nbk-titr
 const fermer = bouton("fermer", "Fermer");
 export const chargementHTML = () => ({ corps: skel(4), pied: fermer });
 export const erreurHTML = (message) => ({ corps: `<div class="err">${esc(message)}</div>`, pied: fermer + bouton("recharger", "Réessayer", "btn primary") });
+// Expirée : la panne dirait la même chose, elle n'est pas répétée.
 export const connexionHTML = (d) => ({
-  corps: `${d.panne ? `<div class="err">${esc(d.panne.message)}</div>` : ""}<p>Révise cette matière avec Gemini Notebook.</p>`,
-  pied: fermer + bouton("connecter", "Connecter", "btn primary"),
+  corps: d.expire ? `<p>${EXPIREE}</p>`
+    : `${d.panne ? `<div class="err">${esc(d.panne.message)}</div>` : ""}<p>Révise cette matière avec Gemini Notebook.</p>`,
+  pied: fermer + bouton("connecter", d.expire ? "Reconnecter" : "Connecter", "btn primary"),
 });
 export const introuvableHTML = () => ({
-  corps: '<div class="err">Ce notebook n\'existe plus.</div>',
-  pied: fermer + bouton("nouveau", "Créer un nouveau notebook", "btn primary"),
+  corps: `<div class="err">Ton notebook n'est plus accessible.</div><p>${AUTRE_COMPTE}</p>`,
+  pied: fermer + bouton("compte", "Changer de compte") + bouton("nouveau", "Créer un nouveau notebook", "btn primary"),
 });
 
 /* ── Choix ─────────────────────────────────────────────── */
@@ -158,7 +169,8 @@ export function finHTML(d, envoi) {
   const echecs = docs.filter((x) => x.etat === "echec"), fini = envoi.etat === "fini";
   const bilan = [prets ? `${pl(prets, "document")} prêt${s(prets)}.` : "", encore ? `Google en prépare encore ${encore}.` : ""].filter(Boolean).join(" ")
     || (fini && !echecs.length ? "Rien de nouveau à envoyer." : "");
-  const suite = fini ? (echecs.length ? SUITES.panne : null) : SUITES[envoi.etat];
+  const expiree = envoi.etat === "deconnecte" && d.expire;
+  const suite = fini ? (echecs.length ? SUITES.panne : null) : expiree ? ["connecter", "Reconnecter"] : SUITES[envoi.etat];
   const reviser = fini && d.lien && (prets || !echecs.length);    // même avec des échecs, dès qu'un document est prêt
   const aide = AIDES[envoi.aide];
   return {

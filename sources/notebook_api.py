@@ -1,7 +1,8 @@
 """Gemini Notebook par l'API de Google : connexion OAuth et requêtes. Aucune notion de cours ici.
 
-L'identifiant du projet Google Cloud (--client-google) et les jetons restent dans le dossier de données. Aucune redirection
-n'est suivie : le jeton partirait ailleurs. Aucun texte de Google n'est repris : il peut citer un notebook ou le projet.
+Trois identifiants possibles, dans cet ordre : --google-commun (essai avec les sources, gardé en mémoire), celui que l'exe de
+la version d'essai embarque, puis le personnel (--client-google, dans le dossier de données). Un jeton retient celui qui l'a
+obtenu et n'est jamais envoyé avec un autre. Aucune valeur n'est journalisée. Aucune redirection n'est suivie : le jeton partirait ailleurs. Aucun texte de Google n'est repris : il peut citer un notebook ou le projet.
 La liste des notebooks n'est jamais demandée : un notebook se retrouve par son identifiant.
 """
 import base64
@@ -15,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import chemins
 from .common import (DELAI, ERREURS_RESEAU, ServiceIndisponible, SourceError, _NoRedirect, delete_secret, load_secret,
                      raison_reseau, save_secret)
 from .journal import LOG
@@ -26,6 +28,8 @@ REVOCATION = "https://oauth2.googleapis.com/revoke"
 DROIT = "https://www.googleapis.com/auth/notebook"
 
 CLIENT_FILE = "google_client.json"
+COMMUN_FILE = "google_commun.json"      # dans l'exe seulement : ajouté par outils/construire_amis.py
+_essai = None                           # --google-commun : pour ce lancement, rien n'est copié
 TOKEN_FILE = "google_token.json"
 PREFIXE_STATE = "nb."          # le point n'existe jamais dans les state d'Outlook : c'est ce qui les distingue
 DEMANDES_MAX = 5               # connexions commencées et pas finies (deux clics ne s'annulent pas)
@@ -46,8 +50,15 @@ REFUS = {
 
 
 class NonConnecte(SourceError):
+    def __init__(self, message="Gemini Notebook n'est pas connecté."):
+        super().__init__(message)
+
+
+class Expiree(NonConnecte):
+    """Google a retiré l'accès (tous les 7 jours pendant l'essai) : ce n'est pas une déconnexion voulue."""
+
     def __init__(self):
-        super().__init__("Gemini Notebook n'est pas connecté.")
+        super().__init__("Ta connexion à Google a expiré.")
 
 
 class Introuvable(SourceError):
@@ -81,8 +92,11 @@ class JamaisOuvert(ActionRequise):
 class ApiDesactivee(ActionRequise):
     aide = "activer"
 
-    def __init__(self):
-        super().__init__("Active l'API Gemini Notebook dans ton projet Google Cloud.")
+    def __init__(self, commun=False):
+        super().__init__("Gemini Notebook n'est pas disponible pour l'instant. Préviens la personne qui t'a donné l'appli." if commun
+                         else "Active l'API Gemini Notebook dans ton projet Google Cloud.")
+        if commun:
+            self.aide = ""      # l'étudiant n'a pas la main sur le projet : aucun lien vers Google Cloud
 
 
 class RefusGoogle(SourceError):
@@ -94,10 +108,16 @@ class RefusGoogle(SourceError):
 
 
 # ── Identifiant du projet ───────────────────────────────────
-def enregistrer_client(chemin):
-    """Lit le client_secret….json téléchargé depuis Google Cloud et garde les deux valeurs utiles. Rien n'est affiché."""
+def _valeurs(c):
+    """Les deux valeurs utiles d'un identifiant, ou None s'il en manque une."""
+    ident, code = (c.get("client_id"), c.get("client_secret")) if isinstance(c, dict) else (None, None)
+    return {"client_id": ident, "client_secret": code} if isinstance(ident, str) and isinstance(code, str) and ident and code else None
+
+
+def lire_client(chemin, option="--client-google"):
+    """Les deux valeurs du client_secret….json téléchargé depuis Google Cloud. Rien n'est affiché."""
     if not chemin or chemin.startswith("--"):
-        raise SourceError('Indique le fichier : python dashboard.py --client-google "CHEMIN du client_secret….json"')
+        raise SourceError(f'Indique le fichier : python dashboard.py {option} "CHEMIN du client_secret….json"')
     try:
         with open(chemin, encoding="utf-8-sig") as f:
             donnees = json.load(f)
@@ -108,17 +128,56 @@ def enregistrer_client(chemin):
     if isinstance(donnees, dict) and "web" in donnees:
         raise SourceError("Cet identifiant est de type « Application Web ». Crée-en un de type « Application de bureau » "
                           "et télécharge son client_secret….json.")
-    installe = donnees.get("installed") if isinstance(donnees, dict) else None
-    installe = installe if isinstance(installe, dict) else {}
-    ident, code = installe.get("client_id"), installe.get("client_secret")
-    if not (isinstance(ident, str) and ident.endswith(".apps.googleusercontent.com") and isinstance(code, str) and code):
+    client = _valeurs(donnees.get("installed") if isinstance(donnees, dict) else None)
+    if not client or not client["client_id"].endswith(".apps.googleusercontent.com"):
         raise SourceError("Ce client_secret….json n'est pas celui d'une « Application de bureau » Google.")
-    save_secret(CLIENT_FILE, {"client_id": ident, "client_secret": code})
+    return client
+
+
+def enregistrer_client(chemin):
+    """--client-google : garde l'identifiant personnel dans le dossier de données."""
+    save_secret(CLIENT_FILE, lire_client(chemin))
+
+
+def utiliser_commun(chemin):
+    """--google-commun : essayer l'identifiant commun avec les sources."""
+    global _essai
+    _essai = lire_client(chemin, "--google-commun")
+
+
+def personnel():
+    return _valeurs(load_secret(CLIENT_FILE))
+
+
+def _embarque():
+    """Celui de la version d'essai. Jamais à la racine du dépôt : dans l'exe seulement."""
+    if not chemins.gelee():
+        return None
+    try:
+        with open(chemins.ressource(COMMUN_FILE), encoding="utf-8") as f:
+            return _valeurs(json.load(f))
+    except (OSError, ValueError):
+        return None
+
+
+def _actif():
+    """(identifiant à utiliser ou None, est-ce le commun)."""
+    commun = _essai or _embarque()
+    return (commun, True) if commun else (personnel(), False)
 
 
 def _client():
-    c = load_secret(CLIENT_FILE)
-    return c if isinstance(c, dict) and c.get("client_id") and c.get("client_secret") else None
+    return _actif()[0]
+
+
+def _jetons(client):
+    """Ce que garde google_token.json, seulement si cet identifiant l'a obtenu. Sans « client_id » : un jeton d'avant,
+    obtenu avec l'identifiant personnel."""
+    garde = load_secret(TOKEN_FILE)
+    if not client or not isinstance(garde, dict):
+        return None
+    proprietaire = garde.get("client_id") or (personnel() or {}).get("client_id")
+    return garde if proprietaire == client["client_id"] else None
 
 
 # ── HTTP ────────────────────────────────────────────────────
@@ -155,7 +214,7 @@ def _demander_jetons(client, champs):
     return statut, reponse
 
 
-def _erreur(statut, brut, sur_un_notebook):
+def _erreur(statut, brut, sur_un_notebook, commun=False):
     """L'exception qui correspond à un refus de l'API."""
     erreur = (_objet(brut) or {}).get("error")
     details = erreur.get("details") if isinstance(erreur, dict) else None
@@ -166,7 +225,7 @@ def _erreur(statut, brut, sur_un_notebook):
     if statut == 403:
         raisons = [d.get("reason") for d in details]
         if "SERVICE_DISABLED" in raisons:
-            return ApiDesactivee()
+            return ApiDesactivee(commun)
         if "WORKSPACE_ACCOUNT_NOT_SUPPORTED" in raisons:
             return SourceError("Il faut un compte Google personnel.")
         if "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in raisons:
@@ -215,15 +274,21 @@ class _Corps:
 
 class Google:
     def __init__(self):
-        self._pending = {}          # state -> (verifier, adresse de retour)
+        self._pending = {}          # state -> (verifier, adresse de retour, identifiant)
         self._generation = 0        # avance à chaque déconnexion : ce qui a commencé avant n'enregistre rien
         self._verrou = threading.Lock()
 
     def disponible(self):
         return bool(_client())
 
+    def commun(self):
+        return _actif()[1]
+
     def connecte(self):
-        return self.disponible() and bool(load_secret(TOKEN_FILE))
+        return bool((_jetons(_client()) or {}).get("refresh_token"))
+
+    def expire(self):
+        return bool((_jetons(_client()) or {}).get("expire"))
 
     # ── Connexion ───────────────────────────────────────────
     def auth_url(self, port):
@@ -235,7 +300,7 @@ class Google:
         state = PREFIXE_STATE + secrets.token_urlsafe(16)
         retour = f"http://localhost:{port}/"      # pas 127.0.0.1 : la page y perdrait son localStorage
         with self._verrou:
-            self._pending[state] = (verifier, retour)
+            self._pending[state] = (verifier, retour, client)
             while len(self._pending) > DEMANDES_MAX:
                 self._pending.pop(next(iter(self._pending)))
         return AUTORISATION + "?" + urllib.parse.urlencode({
@@ -249,18 +314,18 @@ class Google:
         with self._verrou:
             demande = self._pending.pop(q.get("state", ""), None)    # un state ne sert qu'une fois
             generation = self._generation
-        client = _client()
-        if demande is None or not client or not ("code" in q or "error" in q):
+        if demande is None or not _client() or not ("code" in q or "error" in q):
             raise RefusGoogle("expire")
         if "error" in q:
             raise self._refus("annule" if q["error"] == "access_denied" else "echec")
+        client = demande[2]     # celui qui a ouvert la page de Google
         statut, reponse = _demander_jetons(client, {"grant_type": "authorization_code", "code": q["code"],
                                                     "code_verifier": demande[0], "redirect_uri": demande[1]})
         if "access_token" not in reponse:
             raise self._refus("echec", statut)
         if DROIT not in str(reponse.get("scope", "")).split():
             raise self._refus("droit")
-        if not self._garder(generation, reponse, None):
+        if not self._garder(generation, reponse, None, client):
             raise RefusGoogle("expire")
 
     def _refus(self, refus, statut=""):
@@ -275,8 +340,8 @@ class Google:
 
     def deconnecter(self):
         """Révoque chez Google, puis efface même si la révocation échoue. Renvoie si elle a réussi."""
-        jetons = load_secret(TOKEN_FILE)
-        revoque = self._revoquer(jetons) if jetons else True
+        jetons = _jetons(_client())             # celui d'un autre identifiant est oublié sans être envoyé
+        revoque = self._revoquer(jetons) if jetons and jetons.get("refresh_token") else True
         with self._verrou:
             self._generation += 1
             self._pending.clear()
@@ -294,11 +359,12 @@ class Google:
                 pass
         return False
 
-    def _garder(self, generation, reponse, ancien):
+    def _garder(self, generation, reponse, ancien, client):
         with self._verrou:
             if generation != self._generation:
                 return False
             save_secret(TOKEN_FILE, {
+                "client_id": client["client_id"],
                 "access_token": reponse["access_token"],
                 "refresh_token": reponse.get("refresh_token") or ancien,
                 "expires_at": time.time() + int(reponse.get("expires_in", 3600)) - MARGE,
@@ -309,8 +375,11 @@ class Google:
         """Jeton d'accès valable. `forcer` : Google vient de refuser le précédent."""
         with self._verrou:
             generation = self._generation
-        client, jetons = _client(), load_secret(TOKEN_FILE)
-        if not client or not jetons or not jetons.get("refresh_token"):
+        client = _client()
+        jetons = _jetons(client) or {}
+        if jetons.get("expire"):
+            raise Expiree()
+        if not jetons.get("refresh_token"):
             raise NonConnecte()
         if not forcer and time.time() < jetons.get("expires_at", 0):
             return jetons["access_token"]
@@ -319,11 +388,11 @@ class Google:
         if "access_token" not in reponse:
             if reponse.get("error") == "invalid_grant":
                 with self._verrou:
-                    if generation == self._generation:
-                        delete_secret(TOKEN_FILE)
-                raise NonConnecte()
+                    if generation == self._generation:      # plus aucun jeton : juste de quoi dire pourquoi
+                        save_secret(TOKEN_FILE, {"client_id": client["client_id"], "expire": True})
+                raise Expiree()
             raise SourceError(f"Google refuse de renouveler la connexion à Gemini Notebook (erreur {statut}).")
-        if not self._garder(generation, reponse, jetons["refresh_token"]):
+        if not self._garder(generation, reponse, jetons["refresh_token"], client):
             raise NonConnecte()
         return reponse["access_token"]
 
@@ -343,7 +412,7 @@ class Google:
             if isinstance(corps, _Corps):
                 corps.recommencer()
         if statut != 200:
-            raise _erreur(statut, brut, sur_un_notebook)
+            raise _erreur(statut, brut, sur_un_notebook, self.commun())
         reponse = _objet(brut)
         if reponse is None:
             raise ServiceIndisponible(SERVICE, "réponse inattendue")

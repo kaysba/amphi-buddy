@@ -4,7 +4,8 @@ import { resources, toast } from "../../core/api.js";
 import { lienRessources } from "../../core/cours.js";
 import { emit } from "../../core/events.js";
 import { state } from "../../core/state.js";
-import { GARDE, aVoir, attente, connecter, connu, controler, envoyerSeul, lire, perdu, reglages, relire, surChangement } from "./donnees.js";
+import { connecter } from "./connexion.js";
+import { GARDE, aVoir, attente, connu, controler, envoyerSeul, lire, perdu, reglages, relire, surChangement } from "./donnees.js";
 import { ouvrirEnvoi, recreer } from "./modale.js";
 import { ouvrirRevisionNotebook } from "./reviser.js";
 import { dsHTML, ligneHTML } from "./vues.js";
@@ -102,8 +103,8 @@ function brancher(zone, cours, { rendre, apres, arrivee = true, delai = GARDE, d
   zone.addEventListener("click", (e) => {
     const action = e.target.closest("[data-nbk]")?.dataset.nbk;
     if (!action) return;
-    if (action === "connecter") connecter(retour).catch(signaler);
-    else if (action === "creer" && !connu(cours.id)?.connecte) connecter(retour, cours.id).catch(signaler);
+    if (action === "connecter" || action === "compte") connecter(retour, null, ouvrir).catch(signaler);
+    else if (action === "creer" && !connu(cours.id)?.connecte) connecter(retour, cours.id, ouvrir).catch(signaler);
     else if (action === "reviser") ouvrirRevisionNotebook(cours, { ds: ds?.(), ouvrir, fermee: () => refocaliser(action) }).catch(signaler);
     else if (action === "nouveau") recreer(cours.id, confirmer).then((oui) => oui && fenetre("voir"), signaler);
     else fenetre(action);

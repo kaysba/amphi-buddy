@@ -574,7 +574,7 @@ class ArretTest(AvecNotebooks):
         self.faux.renouvellements.clear()
         etat = self.envoyer()
         self.assertEqual(etat["etat"], "deconnecte")
-        self.assertIn("Réglages", etat["message"])
+        self.assertEqual(etat["message"], "Ta connexion à Google a expiré.")
 
     def test_session_moodle_expiree(self):
         self.contenus = {"Poly.pdf": SourceError("SESSION_EXPIRED")}
@@ -969,7 +969,7 @@ class Demo(unittest.TestCase):
 
 class DemoNotebookTest(Demo):
     def test_parcours(self):
-        self.assertEqual(self.requete("GET", "/api/me")[1]["notebook"], {"connecte": True})
+        self.assertEqual(self.requete("GET", "/api/me")[1]["notebook"], {"connecte": True, "commun": False})
         _, r = self.cours("R3.08")
         self.assertEqual(r["compte"], {"envoyes": 3, "nouveaux": 1, "modifies": 1})
         self.assertEqual((r["lien"], r["occupees"]), ("about:blank", 4))
@@ -996,7 +996,7 @@ class DemoNotebookTest(Demo):
         url = self.requete("POST", "/api/notebook/connexion")[1]["url"]
         self.assertTrue(url.startswith(f"http://localhost:{self.port}/?code=demo&state=nb."), url)
         self.requete("GET", url[len(f"http://localhost:{self.port}"):])
-        self.assertEqual(self.requete("GET", "/api/me")[1]["notebook"], {"connecte": True})
+        self.assertEqual(self.requete("GET", "/api/me")[1]["notebook"], {"connecte": True, "commun": False})
         self.assertEqual(self.requete("POST", "/api/logout")[0], 200)
         for nom, texte in self.prives.items():
             with open(os.path.join(self.donnees, nom), encoding="utf-8") as f:

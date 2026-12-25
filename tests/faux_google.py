@@ -36,6 +36,7 @@ class FauxGoogle(ThreadingHTTPServer):
         self.imposees = []          # (début du chemin, statut, corps JSON, en-têtes) : servies une fois, dans l'ordre
         self.scope, self.expires_in = DROIT, 3600
         self.acces, self.renouvellements, self.codes = set(), set(), {}
+        self.clients = {CLIENT_ID: CODE_CLIENT}     # les identifiants que Google connaît
         self.carnets = {"nb-1": []}  # identifiant de notebook -> documents ; les clés « _… » ne sont pas montrées
         self.crees = self.envois = 0
         self.tours = 0              # listes pendant lesquelles un document reste PROCESSING
@@ -185,7 +186,7 @@ class _Reponses(BaseHTTPRequestHandler):
 
     def _jetons(self, champs):
         g = self.server
-        if champs.get("client_id") != CLIENT_ID or champs.get("client_secret") != CODE_CLIENT:
+        if g.clients.get(champs.get("client_id"), "") != champs.get("client_secret"):
             return self._rendre(401, {"error": "invalid_client"})
         if champs.get("grant_type") == "authorization_code":
             defi, retour = g.codes.pop(champs.get("code"), (None, None))

@@ -120,8 +120,12 @@ class Notebooks:
             "connecte": self._client.connecte(), "titre": f"{cours['name']} (Amphi Buddy)", **situation,
             "documents": [{**{k: d[k] for k in ("cle", "titre", "nom", "cat", "taille", "etat")},
                            "raison": d["raison"] or RAISONS.get(d["etat"], ""), "coche": d["cle"] in choisis} for d in docs],
-            "anciens": [a["titre"] for a in fiche["anciens"]], "panne": panne, "envoi": self.envoi(),
+            "anciens": [a["titre"] for a in fiche["anciens"]], "panne": panne, "envoi": self.envoi(), **self._expiree(),
         }
+
+    def _expiree(self):
+        """Seulement quand c'est le cas : la page propose alors « Reconnecter »."""
+        return {"expire": True} if self._client.expire() else {}
 
     def _situation(self, cours, compte, fiche):
         """Ce qu'on sait d'un cours sans contacter Google : ses documents avec leur état, et ce qu'on en résume."""
@@ -149,7 +153,7 @@ class Notebooks:
                 continue
             docs, situation = self._situation(c, compte, completer(fiches.get(str(c["id"]))))
             lignes.append({"id": c["id"], "acceptes": sum(d["etat"] != "refuse" for d in docs), **situation})
-        return {"connecte": self._client.connecte(), "envoi": self.envoi(), "matieres": lignes}
+        return {"connecte": self._client.connecte(), "envoi": self.envoi(), "matieres": lignes, **self._expiree()}
 
     def _occupees(self, compte, ident, fiche):
         """Places prises dans le notebook : les documents suivis, et les autres vus à la dernière lecture."""
@@ -213,7 +217,7 @@ class Notebooks:
     # ── Pilotage ─────────────────────────────────────────────
     def envoyer(self, ident, cles):
         if not self._client.connecte():
-            raise nb.NonConnecte()
+            raise nb.Expiree() if self._client.expire() else nb.NonConnecte()
         cours = self._trouver(ident)
         docs = {d["cle"]: d for d in documents_du_cours(cours)}
         if not (isinstance(cles, list) and cles
@@ -294,8 +298,8 @@ class Notebooks:
             etat, message = "fini", self._bilan(job)
         except _Fin as fin:
             etat, message = fin.etat, fin.message
-        except nb.NonConnecte:
-            etat, message = "deconnecte", MESSAGES["deconnecte"]
+        except nb.NonConnecte as e:
+            etat, message = "deconnecte", str(e) if isinstance(e, nb.Expiree) else MESSAGES["deconnecte"]
         except nb.Introuvable:
             etat, message = "introuvable", MESSAGES["introuvable"]
         except SourceError as e:

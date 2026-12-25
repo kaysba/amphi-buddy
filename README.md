@@ -198,7 +198,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 
 ## Gemini Notebook (facultatif)
 
-Gemini Notebook est le service de Google qui répond à des questions à partir de tes propres documents. Amphi Buddy y range les documents d'une matière dans un notebook à son nom, puis te prépare la consigne pour réviser avec. Tant que la mise en place n'est pas faite, rien n'apparaît et rien n'est contacté.
+Gemini Notebook est le service de Google qui répond à des questions à partir de tes propres documents. Amphi Buddy y range les documents d'une matière dans un notebook à son nom, puis te prépare la consigne pour réviser avec. Tant que la mise en place n'est pas faite, rien n'apparaît et rien n'est contacté. Dans la [version d'essai](#version-dessai), elle est déjà faite.
 
 ### Mise en place (une seule fois)
 
@@ -218,6 +218,33 @@ Il te faut **ton propre projet Google Cloud** : il est gratuit, et tu n'as pas �
 6. Recharge Amphi Buddy, puis **Révision → Connecter Google** (ou **Réglages → Gemini Notebook → Connecter**).
 
 Google peut retirer l'accès après environ six mois sans utilisation : reconnecte-toi.
+
+### Version d'essai
+
+Un zip donné en main propre, avec la connexion à Google déjà préparée : aucun fichier à créer ni à enregistrer. Il n'est pas sur GitHub.
+
+**Si on te l'a donné**
+
+1. **Installer** : si Amphi Buddy est déjà ouvert, quitte-le (**Réglages → Quitter Amphi Buddy**). Décompresse `Amphi-Buddy-…-essai-windows.zip` et lance `amphi-buddy.exe` (avertissement Windows : voir [Premier lancement](#premier-lancement--les-avertissements-du-système)). Ouvre aussi une fois [notebook.google.com](https://notebook.google.com) avec ton compte Google **personnel**.
+2. **Connecter** : **Révision → Créer mon notebook**, lis la fenêtre, **Continuer vers Google**, choisis le même compte. Google prévient qu'il n'a pas validé Amphi Buddy : continue seulement si le zip vient directement de la personne qui développe l'appli. S'il refuse l'accès, demande-lui d'ajouter ton adresse.
+3. **Se reconnecter** : pendant l'essai, Google coupe la connexion au bout de 7 jours. Amphi Buddy affiche « Ta connexion à Google a expiré. » : clique sur **Reconnecter**. Tes notebooks et le suivi des envois ne bougent pas.
+4. **Tout retirer** : **Réglages → Gemini Notebook → Déconnecter** (ou [myaccount.google.com/permissions](https://myaccount.google.com/permissions)), supprime tes notebooks sur [notebook.google.com](https://notebook.google.com), puis **Réglages → Tout effacer de cet ordinateur** et supprime le dossier de l'application.
+
+**Pour la construire (développement)**
+
+Il faut un **second** projet Google Cloud, distinct du personnel : audience **External**, laissé en **Testing**, l'API Gemini Notebook activée, un client de type **Application de bureau**. Range son `client_secret….json` hors du dépôt. Il ne va ni dans le dépôt ni sur GitHub : les conditions de Google l'interdisent.
+
+- **Ajouter une adresse** : [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience), **Test users → Add users** (100 au maximum).
+- **Essayer avec les sources** (quitte d'abord Amphi Buddy) : `py dashboard.py --google-commun "C:\chemin\vers\client_secret….json"`. L'identifiant n'est pas copié, mais te connecter pendant l'essai remplace ta connexion personnelle : il faudra la refaire.
+- **Construire** (Windows) :
+
+  ```powershell
+  python -m venv .venv-build
+  .venv-build\Scripts\pip install -r requirements-build.txt
+  .venv-build\Scripts\python outils\construire_amis.py --client "C:\chemin\vers\client_secret….json"
+  ```
+
+  Le script vérifie l'exe et crée `dist\Amphi-Buddy-<version>-essai-windows.zip`. Donne ce zip directement, ne le publie pas : qui l'a peut en extraire l'identifiant.
 
 ### S'en servir
 
@@ -245,7 +272,7 @@ Amphi Buddy ne liste, n'affiche et ne modifie jamais tes autres notebooks.
 
 1. **Réglages → Gemini Notebook → Déconnecter** retire l'accès chez Google (tu peux aussi le faire sur [myaccount.google.com/permissions](https://myaccount.google.com/permissions)).
 2. Supprime tes notebooks sur [notebook.google.com](https://notebook.google.com) : ils restent à toi.
-3. Supprime `google_client.json` de [ton dossier de données](#où-sont-mes-données-) (**Tout effacer** le garde). La section et les boutons disparaissent.
+3. Supprime `google_client.json` de [ton dossier de données](#où-sont-mes-données-) (**Tout effacer** le garde ; la version d'essai n'en a pas). La section et les boutons disparaissent.
 4. Supprime le projet dans [la console Google Cloud](https://console.cloud.google.com/cloud-resource-manager).
 
 ## Sécurité
@@ -256,7 +283,7 @@ Amphi Buddy ne liste, n'affiche et ne modifie jamais tes autres notebooks.
 - Pour « Depuis ta dernière visite », ton navigateur garde sur cet ordinateur ce que tu as déjà vu : titres, horaires et salles de tes cours, dates limites, identifiants des devoirs, documents et notes. **Jamais la valeur d'une note.** C'est séparé par compte, et **Tout effacer de cet ordinateur** le supprime.
 - **Réviser avec mon IA** : la consigne contient la matière, le DS, les noms des fichiers et, seulement si tu coches la case, tes notes dans cette matière. Jamais ton nom, ton identifiant, ton groupe, ton classement, ton mail ni ton lien ADE. Relis-la quand même : un nom de fichier ou un titre écrit par un prof y est repris tel quel. Les liens vers les IA ouvrent leur page d'accueil, sans rien dans l'adresse.
 - Les documents préparés sont dans le sous-dossier `revisions` de ton dossier de données, un dossier par DS : 20 fichiers et 200 Mo au maximum, uniquement depuis ton Moodle. Préparer à nouveau le même DS remplace tout le contenu de son dossier, y compris ce que tu y aurais ajouté.
-- **Gemini Notebook** : l'identifiant de ton projet (`google_client.json`), les jetons Google (`google_token.json`, gardés comme ceux de Moodle et d'Outlook) et le suivi des envois (`notebooks.json`) restent dans ton dossier de données. **Se déconnecter** d'Amphi Buddy arrête l'envoi en cours et efface les jetons ; le suivi reste.
+- **Gemini Notebook** : l'identifiant de ton projet (`google_client.json`), les jetons Google (`google_token.json`, gardés comme ceux de Moodle et d'Outlook, et jamais envoyés avec un autre identifiant que celui qui les a obtenus) et le suivi des envois (`notebooks.json`) restent dans ton dossier de données. **Se déconnecter** d'Amphi Buddy arrête l'envoi en cours et efface les jetons ; le suivi reste.
 - Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
 - Les routes qui arrêtent l'application, créent un raccourci ou préparent un dossier de révision (`/api/quit`, `/api/raccourci`, `/api/reviser`, `/api/reviser/ouvrir`) exigent un en-tête `Origin` local, comme toutes les actions sur Gemini Notebook : aucun site web ne peut les déclencher.
 - Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal, ton `config.py` et `google_client.json`).
@@ -296,6 +323,8 @@ Amphi Buddy ne liste, n'affiche et ne modifie jamais tes autres notebooks.
 | `--demo --panne notes` | Simule un service en panne : `notes`, `moodle`, `ade` ou `mail`. `notes:20` : la panne commence après 20 s (le temps de charger les données) ; `notes:20-60` : le service revient à 60 s. |
 | `--demo --interdit remise` | Simule un Moodle qui refuse une étape du dépôt : `envoi`, `brouillon` ou `remise`. |
 | `--demo --notebook` | Gemini Notebook simulé, sans compte Google. Ouvrir `/api/notebook/demo/supprimer` fait comme si les notebooks avaient été supprimés chez Google. |
+| `--demo --notebook --commun` | La même, comme dans la [version d'essai](#version-dessai) : non connectée au départ, avec la fenêtre avant Google. `/api/notebook/demo/expirer` fait tomber la connexion. |
+| `--google-commun "CHEMIN"` | Essaie l'identifiant de la version d'essai, pour ce lancement seulement. |
 | `--client-google "CHEMIN"` | Enregistre l'identifiant de ton projet Google Cloud ([Gemini Notebook](#gemini-notebook-facultatif)), puis quitte. |
 | `--no-browser` | N'ouvre pas le navigateur. |
 | `--port 8800` | Port pour ce lancement seulement. |

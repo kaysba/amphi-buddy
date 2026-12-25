@@ -456,7 +456,7 @@ class LignesTest(Page):
         self.assertEqual(texte, {
             "envoi": "Envoi : 3 sur 12. Voir",
             "ailleurs": "12 documents Réviser",
-            "perdu": "Ton notebook n'est plus accessible. Créer un nouveau notebook",
+            "perdu": "Ton notebook n'est plus accessible. Tu as peut-être choisi un autre compte Google. Créer un nouveau notebook Changer de compte",
             "sans": "12 documents à envoyer Créer mon notebook",
             "un": "1 document à envoyer Créer mon notebook",
             "vide": "Aucun document envoyé Choisir les documents",
