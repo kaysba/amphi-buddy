@@ -19,7 +19,7 @@ export function adeForm() {
     <form class="ade-input" novalidate>
       <label class="sr" for="ade-url">Lien d'export ADE</label>
       <input id="ade-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-        placeholder="${site}/…/anonymous_cal.jsp?data=…">
+        placeholder="${site.replace(/\/$/, "")}/…/anonymous_cal.jsp?data=…">
       <button class="btn primary" type="submit">Vérifier</button>
     </form>
     <p class="check" role="status" aria-live="polite"></p>

@@ -58,6 +58,7 @@ jobs:
           - Gemini Notebook, facultatif : les documents d'une matière vont dans un notebook à son nom. Dans cette version, il
             demande une mise en place (ton propre projet Google Cloud), expliquée dans le README.
           - Depuis un DS, « Réviser dans mon notebook » prépare la consigne : quiz, fiche, DS blanc ou explication.
+          - Le bouton « Ouvrir ADE » mène à la bonne adresse.
 
           À la connexion des mails, Microsoft peut afficher le nom Thunderbird : Amphi Buddy emprunte l'identifiant de cette
           messagerie.
