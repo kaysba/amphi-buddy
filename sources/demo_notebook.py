@@ -10,8 +10,10 @@ DELAI = 0.6                             # secondes par envoi, pour voir la progr
 
 
 class Client:
-    def __init__(self):
-        self._connecte = True
+    def __init__(self, commun=False):
+        self._commun = commun
+        self._connecte = not commun     # la version d'essai s'ouvre comme chez un ami : rien n'est connecté
+        self._perime = self._expire = False
         self._carnets = {}              # « notebooks/… » -> documents
         self._numero = 0
 
@@ -21,17 +23,27 @@ class Client:
     def connecte(self):
         return self._connecte
 
+    def commun(self):
+        return self._commun
+
+    def expire(self):
+        return self._expire
+
+    def expirer(self):
+        """Comme chez Google au bout de 7 jours : on ne le découvre qu'au prochain appel."""
+        self._perime = True
+
     def auth_url(self, port):
         return f"http://localhost:{port}/?code=demo&state={nb.PREFIXE_STATE}demo"
 
     def finir(self, _adresse):
-        self._connecte = True
+        self._connecte, self._perime, self._expire = True, False, False
 
     def oublier_demandes(self):
         pass
 
     def deconnecter(self):
-        self._connecte = False
+        self._connecte, self._perime, self._expire = False, False, False
         return True
 
     def supprimer_tout(self):
@@ -68,6 +80,10 @@ class Client:
         return dict(source)
 
     def _verifier(self):
+        if self._perime:
+            self._connecte, self._perime, self._expire = False, False, True
+        if self._expire:
+            raise nb.Expiree()
         if not self._connecte:
             raise nb.NonConnecte()
 
@@ -85,10 +101,12 @@ def _suivi_de_depart(client):
     return {"version": 1, "comptes": {demo.reperes()["compte"]: {str(cours["id"]): fiche}}}
 
 
-def preparer():
-    """(client, {charger, ecrire}) à donner à notebook.Notebooks."""
-    client = Client()
+def preparer(commun=False):
+    """(client, {charger, ecrire}) à donner à notebook.Notebooks. `commun` : --commun, la version d'essai."""
+    client = Client(commun)
+    client._connecte, connecte = True, client._connecte     # le notebook de départ se crée connecté
     garde = [_suivi_de_depart(client)]
+    client._connecte = connecte
 
     def ecrire(suivi):
         garde[0] = copy.deepcopy(suivi)

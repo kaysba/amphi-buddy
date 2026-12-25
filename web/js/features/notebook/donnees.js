@@ -1,6 +1,7 @@
 /* Gemini Notebook : les appels au serveur, la réponse gardée une minute par matière, les vérifications chez Google et le
    suivi d'un envoi. Sans DOM : tests/test_notebook_front.py, tests/test_notebook_actualite.py. */
 import { api, appel, dropStore, postJSON, store } from "../../core/api.js";
+import { state } from "../../core/state.js";
 
 export const CLE_RETOUR = "amphi.notebook.retour";      // où l'on était avant de partir chez Google
 export const CLE_MATIERE = "amphi.notebook.matiere";   // ce que « Créer mon notebook » demandait : « identifiant:heure »
@@ -29,7 +30,14 @@ export const perdu = (id) => perdus.has(id);
 
 const garder = (id, d) => { store[adresse(id)] = { t: Date.now(), p: Promise.resolve(d), panne: false }; };
 
+// Ce que Google vient d'apprendre sur la connexion vaut pour toute l'appli : les Réglages la lisent dans /api/me.
+export function noterConnexion(d) {
+  const nb = state.me?.notebook;
+  if (nb && d) Object.assign(nb, { connecte: d.connecte, expire: !!d.expire });
+}
+
 function memoriser(id, d) {
+  noterConnexion(d);
   vus.set(id, d);
   garder(id, d);
   suiveur?.(id);

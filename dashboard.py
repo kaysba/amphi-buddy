@@ -10,9 +10,11 @@ Essai  :  python3 dashboard.py --demo           (données fictives)
                                                           notes:20 = la panne commence après 20 s)
           python3 dashboard.py --demo --interdit remise  (ce que Moodle refuse : envoi, brouillon ou remise)
           python3 dashboard.py --demo --notebook         (Gemini Notebook simulé, sans compte Google)
+          python3 dashboard.py --demo --notebook --commun      (comme la version d'essai donnée aux amis)
 Options : --port N, --no-browser, --verbose (journal détaillé), --raccourci (crée le raccourci du bureau et du menu),
           --check-moodle (affiche ce que Moodle autorise pour le dépôt, sans rien envoyer), --version,
-          --client-google "CHEMIN" (enregistre l'identifiant de ton projet Google Cloud, pour Gemini Notebook).
+          --client-google "CHEMIN" (enregistre l'identifiant de ton projet Google Cloud, pour Gemini Notebook),
+          --google-commun "CHEMIN" (essaie l'identifiant commun de la version d'essai, sans rien copier).
 Application (exe PyInstaller) : le même programme, sans console. Réglages, jetons et journal sont dans le dossier de
 données de l'utilisateur (voir sources/chemins.py), pas à côté du code.
 """
@@ -47,6 +49,7 @@ from sources import __version__, alerte  # noqa: E402  (alerte : aucune dépenda
 DEMO = "--demo" in sys.argv
 DEMO_SETUP = DEMO and "--setup" in sys.argv   # démo de l'assistant de premier lancement
 MODE_NOTEBOOK = DEMO and "--notebook" in sys.argv   # Gemini Notebook simulé : voir sources/demo_notebook.py
+MODE_COMMUN = MODE_NOTEBOOK and "--commun" in sys.argv   # ... comme dans la version d'essai
 CHECK_MOODLE = "--check-moodle" in sys.argv    # affiche ce que Moodle autorise, puis s'arrête
 LANCE_A_LA_MAIN = __name__ == "__main__"      # lancé comme programme (pas importé par les tests)
 
@@ -61,7 +64,7 @@ try:
     from sources.journal import LOG  # noqa: E402
     from sources.moodle import DENIED, Moodle, verifier_envoi, verifier_remise  # noqa: E402
     from sources.notebook import Notebooks  # noqa: E402
-    from sources.notebook_api import Google, NonConnecte, RefusGoogle  # noqa: E402
+    from sources.notebook_api import Expiree, Google, NonConnecte, RefusGoogle  # noqa: E402
     from sources.notes import Notes  # noqa: E402
     from sources.outlook import REFUS, Outlook, RefusOutlook, classer_refus  # noqa: E402
     from sources.pannes import PANNES, PANNES_DEMO, lire_pannes  # noqa: E402
@@ -146,7 +149,7 @@ ade = ADE()
 outlook = Outlook(mail_address)
 cache = TTLCache()
 # Gemini Notebook : la vraie API, ou en démo un faux client et son suivi en mémoire. Les fonctions sont lues à l'appel.
-google, _suivi_demo = demo_notebook.preparer() if MODE_NOTEBOOK else (Google(), {})
+google, _suivi_demo = demo_notebook.preparer(MODE_COMMUN) if MODE_NOTEBOOK else (Google(), {})
 notebooks = Notebooks(google, lambda: api_resources(None, False)["courses"],
                       lambda url: (demo.lire_fichier if DEMO else moodle.lire_fichier)(url), lambda: _compte(), **_suivi_demo)
 
@@ -531,7 +534,8 @@ def api_me(_q):
         me["settings"] = _settings_publics()
         me["reperes"] = _reperes()
         if _notebook_actif():         # sans identifiant Google, la page ne voit rien
-            me["notebook"] = {"connecte": google.connecte()}
+            me["notebook"] = {"connecte": google.connecte(), "commun": google.commun(),     # jamais l'identifiant
+                              **({"expire": True} if google.expire() else {})}
     return me
 
 
@@ -765,6 +769,12 @@ def api_notebook_auto(payload):
     return {"ok": True}
 
 
+def api_notebook_demo_expirer(_q, _force):
+    """--commun seulement, à ouvrir à la main : la connexion à Google tombe, comme au bout de 7 jours."""
+    google.expirer()
+    return {"ok": True}
+
+
 def api_notebook_demo_supprimer(_q, _force):
     """Démo seulement, à ouvrir à la main : voir ce que fait l'appli quand un notebook a disparu."""
     google.supprimer_tout()
@@ -803,6 +813,8 @@ ROUTES = {
 }
 if MODE_NOTEBOOK:
     ROUTES["/api/notebook/demo/supprimer"] = api_notebook_demo_supprimer
+if MODE_COMMUN:
+    ROUTES["/api/notebook/demo/expirer"] = api_notebook_demo_expirer
 
 
 class Serveur(ThreadingHTTPServer):
@@ -872,7 +884,7 @@ class Handler(BaseHTTPRequestHandler):
         if msg == "NOT_CONNECTED":
             return self._json({"error": "Outlook n'est pas connecté.", "code": "mail_not_connected"}, 401)
         if isinstance(e, NonConnecte):
-            return self._json({"error": msg, "code": "notebook_not_connected"}, 401)
+            return self._json({"error": msg, "code": "notebook_expired" if isinstance(e, Expiree) else "notebook_not_connected"}, 401)
         if isinstance(e, ServiceIndisponible):
             LOG.warning("%s", msg)
             return self._json({"error": msg, "code": "service_indisponible"}, e.status)
@@ -1250,6 +1262,8 @@ def _prendre_le_port(port):
     if DEMO:
         _fatal(f"Amphi Buddy tourne déjà sur le port {port} : lance la démo sur un autre port (--demo --port 8790).")
     if existante.get("empreinte") == appli.EMPREINTE:
+        if "--google-commun" in sys.argv:       # sinon l'option serait ignorée sans rien dire
+            _fatal("Amphi Buddy tourne déjà : quitte-le, puis relance avec --google-commun.")
         _ouvrir_instance_existante(port)
         return None
     return _remplacer_instance(port)
@@ -1291,6 +1305,16 @@ def main():
         _fatal("--interdit ne sert qu'avec --demo.")
     if "--notebook" in sys.argv and not DEMO:
         _fatal("--notebook ne sert qu'avec --demo.")
+    if "--commun" in sys.argv and not MODE_COMMUN:
+        _fatal("--commun ne sert qu'avec --demo --notebook.")
+    if "--google-commun" in sys.argv:       # gardé en mémoire ; ni le chemin ni les valeurs ne sont journalisés
+        if DEMO:
+            _fatal("--google-commun ne marche pas en démo : elle ne contacte jamais Google.")
+        suite = sys.argv[sys.argv.index("--google-commun") + 1:]
+        try:
+            notebook_api.utiliser_commun(suite[0] if suite else "")
+        except SourceError as e:
+            _fatal(str(e))
     if CHECK_MOODLE:
         if sys.stdout is None:
             _fatal("--check-moodle s'affiche dans un terminal : lance-le avec les sources (python3 dashboard.py --check-moodle).")

@@ -6,7 +6,8 @@ import { courseFor } from "../../core/cours.js";
 import { addDays, startOfDay } from "../../core/dates.js";
 import { echeance, upcomingDS, urgence } from "../../core/ds.js";
 import { state } from "../../core/state.js";
-import { attente, connecter, connu, perdu, reglages, relire, surChangement, verifier } from "../notebook/donnees.js";
+import { connecter } from "../notebook/connexion.js";
+import { attente, connu, noterConnexion, perdu, reglages, relire, surChangement, verifier } from "../notebook/donnees.js";
 import { afficher, signaler, viser } from "../notebook/entree.js";
 import { ouvrirEnvoi, recreer } from "../notebook/modale.js";
 import { ouvrirRevisionNotebook } from "../notebook/reviser.js";
@@ -49,7 +50,7 @@ export function pageRevision(zone, { ouvrir, confirmer } = {}) {
 
   function connexion() {
     if (!google) return;
-    const html = connecte ? "" : connexionHTML(state.notebook && !state.notebook.lien ? state.notebook.message : "");
+    const html = connecte ? "" : connexionHTML(state.notebook && !state.notebook.lien ? state.notebook.message : "", state.me.notebook.expire);
     ecrire("#rv-connexion", html);
     partie("#rv-connexion").hidden = !html;
   }
@@ -187,14 +188,14 @@ export function pageRevision(zone, { ouvrir, confirmer } = {}) {
     if (!(await recreer(id, confirmer))) return;
     matieres.set(id, { ...matieres.get(id), lien: null, occupees: 0 });
     rafraichir();
-    if (connecte) fenetre(id, "voir"); else await connecter(RETOUR, id);
+    if (connecte) fenetre(id, "voir"); else await connecter(RETOUR, id, ouvrir);
   }
 
   zone.addEventListener("click", (e) => {
     const b = e.target.closest("[data-rv]");
     if (!b) return;
     const { rv, ds } = b.dataset, id = +b.dataset.id;
-    if (rv === "connecter") connecter(RETOUR).catch(signaler);
+    if (rv === "connecter" || rv === "compte") connecter(RETOUR, null, ouvrir).catch(signaler);
     else if (rv === "autres") {
       tout = true;
       dessinerDS();
@@ -202,7 +203,7 @@ export function pageRevision(zone, { ouvrir, confirmer } = {}) {
     } else if (rv === "reviser") reviser(id, ds).catch(signaler);
     else if (rv === "nouveau") nouveau(id).catch(signaler);
     else if (rv === "voir" || connecte) fenetre(id, rv);
-    else connecter(RETOUR, id).catch(signaler);        // « Créer » sans Google : la fenêtre s'ouvrira au retour
+    else connecter(RETOUR, id, ouvrir).catch(signaler);   // « Créer » sans Google : la fenêtre s'ouvrira au retour
   });
 
   /* ── Au chargement ── */
@@ -216,6 +217,7 @@ export function pageRevision(zone, { ouvrir, confirmer } = {}) {
     if (!zone.isConnected) return;
     cours = new Map(liste.map((c) => [c.id, c]));
     matieres = new Map(r.matieres.map((m) => [m.id, m]));
+    noterConnexion(r);
     connecte = r.connecte;
     envoi = r.envoi;
     dessinerMatieres(liste.panne);

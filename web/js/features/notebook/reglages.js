@@ -4,7 +4,8 @@ import { appel, postJSON, refreshMe, toast } from "../../core/api.js";
 import { esc } from "../../core/dom.js";
 import { emit } from "../../core/events.js";
 import { state } from "../../core/state.js";
-import { CLE_MATIERE, CLE_RETOUR, connecter, oublierTout } from "./donnees.js";
+import { connecter } from "./connexion.js";
+import { CLE_MATIERE, CLE_RETOUR, oublierTout } from "./donnees.js";
 
 export { CLE_RETOUR };
 const PERMISSIONS = "https://myaccount.google.com/permissions";
@@ -15,8 +16,9 @@ export const sectionNotebook = (nb, etat = state.notebook) => `
   <section class="panel set-sec" aria-labelledby="set-nb"><h2 id="set-nb">Gemini Notebook</h2>
     <div class="set-row"><span class="set-label">Compte Google</span>
       <span class="set-val"><span class="state"><i class="dot ${nb.connecte ? "ok" : ""}"></i>${nb.connecte ? "Connecté" : "Non connecté"}</span>
-      <button class="btn" type="button" id="${nb.connecte ? "nb-deconnecter" : "nb-connecter"}">${nb.connecte ? "Déconnecter" : "Connecter"}</button></span></div>
-    <p class="set-help">Choisis le compte Google qui a créé le projet, les autres sont refusés.</p>
+      <button class="btn" type="button" id="${nb.connecte ? "nb-deconnecter" : "nb-connecter"}">${nb.connecte ? "Déconnecter" : nb.expire ? "Reconnecter" : "Connecter"}</button></span></div>
+    ${nb.expire && !nb.connecte ? '<p class="check bad" role="alert">Ta connexion à Google a expiré.</p>' : ""}
+    <p class="set-help">${nb.commun ? "Ton compte Google personnel, pas celui de la fac." : "Choisis le compte Google qui a créé le projet, les autres sont refusés."}</p>
     ${etat ? `<p class="check bad" role="alert">${esc(etat.message)}${etat.lien ? ` <a href="${PERMISSIONS}" target="_blank" rel="noopener">Retirer l'accès chez Google</a>` : ""}</p>` : ""}
   </section>`;
 

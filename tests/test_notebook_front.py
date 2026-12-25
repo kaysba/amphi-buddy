@@ -542,7 +542,7 @@ class FenetreTest(Front):
             dire({ avant, ecran, apres, refuse, choix: f.pied, ligne: z.innerHTML, confirmations: confirmations.length, envois: corps });
         """)
         self.assertIn("contient 1 document.", r["avant"])
-        self.assertIn("Ce notebook n'existe plus.", r["ecran"])
+        self.assertIn('<div class="err">Ton notebook n\'est plus accessible.</div>', r["ecran"])
         self.assertIn("Créer un nouveau notebook", r["ecran"])
         self.assertIn("n'est plus accessible", r["apres"])
         self.assertEqual((r["refuse"], r["confirmations"]), (0, 2))
@@ -560,7 +560,7 @@ class FenetreTest(Front):
             await jusqua(() => f.pied.includes('data-nbk="nouveau"'));
             dire([f.corps, V.ligneHTML(D.connu(105), 105, { perdu: D.perdu(105) })]);
         """)
-        self.assertIn("Ce notebook n", r[0])
+        self.assertIn('<div class="err">Ton notebook n\'est plus accessible.</div>', r[0])
         self.assertIn("Ton notebook n'est plus accessible.", r[1])
 
     def test_reessayer_renvoie_les_echecs_et_les_pas_encore_partis(self):

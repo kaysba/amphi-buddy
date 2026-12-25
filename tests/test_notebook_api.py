@@ -273,13 +273,13 @@ class JetonsTest(AvecGoogle):
         self.g.sources("notebooks/nb-1")
         self.assertEqual(self.faux.vers("/token"), [])
 
-    def test_invalid_grant_efface_le_jeton(self):
+    def test_invalid_grant_efface_les_jetons(self):
         self.connecter()
         self.expirer()
         self.faux.renouvellements.clear()
         with self.assertRaises(nb.NonConnecte):
             self.g.sources("notebooks/nb-1")
-        self.assertIsNone(self.jetons())
+        self.assertEqual(self.jetons(), {"client_id": CLIENT_ID, "expire": True})     # plus aucun jeton, juste pourquoi
 
     def test_une_panne_garde_le_jeton(self):
         self.connecter()
@@ -595,13 +595,13 @@ class ServeurTest(AvecGoogle):
         return corps["url"]
 
     def test_parcours(self):
-        self.assertEqual(self.me()["notebook"], {"connecte": False})
+        self.assertEqual(self.me()["notebook"], {"connecte": False, "commun": False})
         retour = self.faux.autoriser(self.connexion())
         statut, _, ou = self.requete("GET", retour)
         self.assertEqual((statut, ou), (303, "/?notebook=ok#/reglages"))
-        self.assertEqual(self.me()["notebook"], {"connecte": True})
+        self.assertEqual(self.me()["notebook"], {"connecte": True, "commun": False})
         self.assertEqual(self.requete("POST", "/api/notebook/deconnexion")[:2], (200, {"ok": True, "revoque": True}))
-        self.assertEqual(self.me()["notebook"], {"connecte": False})
+        self.assertEqual(self.me()["notebook"], {"connecte": False, "commun": False})
 
     def test_revocation_ratee_dite_a_la_page(self):
         self.connecter()

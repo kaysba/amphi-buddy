@@ -4,7 +4,7 @@ import { cap, hm, longDay } from "../../core/dates.js";
 import { esc } from "../../core/dom.js";
 import { dsTitle, echeance, lienDS, urgence } from "../../core/ds.js";
 import { subjStyle, subjectOf } from "../../core/subjects.js";
-import { avance } from "../notebook/vues.js";
+import { AUTRE_COMPTE, EXPIREE, avance } from "../notebook/vues.js";
 
 export const DS_MONTRES = 5;
 
@@ -12,10 +12,12 @@ const s = (n) => (n > 1 ? "s" : "");
 const documents = (n) => `${n} document${s(n)}`;
 
 /* ── La connexion ──────────────────────────────────────── */
-export const connexionHTML = (erreur) => `<h2 id="rv-t-connexion">Révise avec Gemini, à partir de tes cours.</h2>
+// Expirée : l'étudiant connaît déjà les trois étapes, on lui propose seulement de revenir.
+export const connexionHTML = (erreur, expire) => `${expire ? `<h2 id="rv-t-connexion">${EXPIREE}</h2>
+  <button class="btn primary" type="button" data-rv="connecter">Reconnecter</button>` : `<h2 id="rv-t-connexion">Révise avec Gemini, à partir de tes cours.</h2>
   <ol class="rv-etapes"><li>Connecte Google</li><li>Envoie tes cours</li><li>Révise</li></ol>
   <p class="rv-petit">Prends ton compte Google personnel, pas celui de la fac.</p>
-  <button class="btn primary" type="button" data-rv="connecter">Connecter Google</button>
+  <button class="btn primary" type="button" data-rv="connecter">Connecter Google</button>`}
   ${erreur ? `<p class="check bad" role="alert">${esc(erreur)}</p>` : ""}`;
 
 /* ── Les prochains DS ──────────────────────────────────── */
@@ -61,7 +63,8 @@ export function etatHTML(m, { connecte, envoi, perdu, nom = "" }) {
 
   if (m.erreur) return dire("Ce cours n'a pas pu être lu.");
   if (envoi?.etat === "en_cours" && envoi.cours === m.id) return dire(avance(envoi), bouton("voir", "Voir"));
-  if (m.lien && perdu) return dire("Ton notebook n'est plus accessible.", bouton("nouveau", "Créer un nouveau notebook"));
+  if (m.lien && perdu) return dire(`Ton notebook n'est plus accessible. ${AUTRE_COMPTE}`,
+    bouton("nouveau", "Créer un nouveau notebook"), bouton("compte", "Changer de compte", "btn ghost"));
   if (!m.lien) return dire(`${documents(m.acceptes)} à envoyer`, bouton("creer", "Créer mon notebook"));
   if (!m.occupees) return dire("Aucun document envoyé", bouton("choisir", "Choisir les documents"));
   const { nouveaux, modifies } = m.compte;

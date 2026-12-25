@@ -11,6 +11,11 @@
 #ds-nb { display: contents; }
 .ds-ia .nbk-ligne { flex-basis: 100%; order: 1; margin: 0; }
 
+/* Avant de partir chez Google (version d'essai) : du texte et deux boutons. */
+.nbk-avant h2:focus { outline: none; }
+.nbk-avant-texte { display: grid; gap: var(--s3); min-height: 0; line-height: 1.6; color: var(--ink-2); }
+.nbk-avant-texte p { margin: 0; }
+
 .modal.nbk { width: min(640px, 100%); max-height: min(92vh, 800px); }
 .nbk h2:focus { outline: none; }                     /* le focus y est posé à chaque écran, sans que ce soit un bouton */
 .nbk .modal-form { display: flex; flex-direction: column; gap: var(--s4); min-height: 0; }
