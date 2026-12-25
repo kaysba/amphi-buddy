@@ -437,7 +437,7 @@ class VueTest(NodeTest):
         """)
         for page, texte in zip(r, ("est passé", "introuvable", "introuvable")):
             self.assertIn(texte, page.lower())
-            self.assertIn('href="#/"', page)
+            self.assertIn('href="#/revision"', page)
 
     def test_les_trois_services_sont_demandes_tout_de_suite(self):
         """« Réessayer » et « Actualiser » ne forcent que les requêtes parties pendant l'appel de la vue."""
@@ -480,7 +480,7 @@ class VueTest(NodeTest):
 # ── 5. Structure et accès à la page ──────────────────────────
 class StructureTest(unittest.TestCase):
     def test_route_sans_entree_de_menu(self):
-        self.assertIn('ds: ["home", viewDS]', lire("router.js"))               # « Aujourd'hui » reste actif
+        self.assertIn('ds: ["revision", viewDS]', lire("router.js"))           # la page appartient à « Révision »
         with open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8") as f:
             html = f.read()
         self.assertNotIn("#/ds", html)

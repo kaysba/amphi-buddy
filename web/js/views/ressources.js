@@ -7,6 +7,8 @@ import { subjStyle, subjTag, subjectOf } from "../core/subjects.js";
 import { courseByCode } from "../core/cours.js";
 import { boutonTelecharger, extBadge, fichierUnique, ouvrirDoc } from "../components/document.js";
 import { bandeau } from "../components/panne.js";
+import { ligneNotebook } from "../features/notebook/entree.js";
+import { state } from "../core/state.js";
 
 const res = { course: "all", q: "", cat: "Tout", group: "section" };
 const CATS = ["Tout", "CM", "TD", "TP", "Examen", "Autre"];
@@ -47,10 +49,11 @@ export async function viewResources() {
     const c = courseByCode(courses, params.get("cours"));
     res.course = c ? c.id : "all";
   }
-  renderResources(courses);
+  renderResources(courses, true);
 }
 
-function renderResources(courses) {
+// `arrivee` : la matière vient d'être ouverte, pas seulement redessinée par la recherche ou un filtre.
+function renderResources(courses, arrivee = false) {
   const box = $("#res");
   if (!box) return;
   const q = res.q.trim().toLowerCase();
@@ -88,6 +91,7 @@ function renderResources(courses) {
     <section>
       <h2 class="res-title">${esc(current ? current.name : "Tous les cours")}</h2>
       <p class="res-sub">${shown.length} élément${shown.length > 1 ? "s" : ""}${current ? `. <a class="linkish" href="${esc(current.url)}" target="_blank" rel="noopener">Ouvrir le cours sur Moodle</a>` : ""}</p>
+      ${current && state.me.notebook ? '<div id="res-nb"></div>' : ""}
       <div class="res-tools">
         <label class="search">${icon("search")}<input id="res-q" type="search" placeholder="Rechercher un document, un TD…" value="${esc(res.q)}" aria-label="Rechercher"></label>
         <div class="seg" role="group" aria-label="Regrouper par">
@@ -103,7 +107,7 @@ function renderResources(courses) {
 
   box.querySelectorAll("[data-course]").forEach((b) => b.addEventListener("click", () => {
     res.course = b.dataset.course === "all" ? "all" : +b.dataset.course;
-    renderResources(courses);
+    renderResources(courses, true);
     window.scrollTo({ top: 0 });
   }));
   box.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => { res.cat = b.dataset.cat; renderResources(courses); }));
@@ -120,4 +124,5 @@ function renderResources(courses) {
       again.setSelectionRange(pos, pos);
     }, 160);
   });
+  if (current) ligneNotebook($("#res-nb", box), current, { arrivee });   // en dernier : la page est déjà utilisable
 }

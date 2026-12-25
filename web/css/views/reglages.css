@@ -19,6 +19,7 @@
 .state { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fs-sm); }
 .cal-warn { padding: 10px var(--s3); border-radius: var(--r-sm); background: var(--line-2); color: var(--ink-2); }
+.settings .check a { color: inherit; text-decoration: underline; }
 .cal-link { display: flex; gap: 8px; min-width: 0; }
 .cal-link .inp { flex: 1; min-width: 0; max-width: none; }
 #ade-box, #mail-box { padding: var(--s3) 0 var(--s1); border-top: 1px solid var(--line); }

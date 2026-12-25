@@ -17,9 +17,9 @@ TAILLE_MAX = 512 * 1024      # puis rotation : amphi-buddy.log.1 … .3
 ANCIENS = 3
 
 # Paramètres d'URL à ne jamais écrire : clé du .ics (k), jetons Moodle et Microsoft, adresse du fichier Moodle (u),
-# lien ADE (data), code d'autorisation Outlook, identifiants.
+# lien ADE (data), codes d'autorisation Outlook et Google, identifiants.
 _PARAMS = ("k|key|token|wstoken|access_token|refresh_token|id_token|code|state|u|data|password|passwd|pwd|secret|"
-           "sig|signature|ticket|execution")
+           "sig|signature|ticket|execution|code_verifier|client_secret")
 _MOTIFS = [
     (re.compile(rf"(?i)((?<![A-Za-z0-9_])(?:{_PARAMS})=)[^&#\s\"'<>]*"), r"\1***"),     # ?k=…, &token=…, « k=… » dans une phrase
     (re.compile(r"(?i)(tokenpluginfile\.php/)[^/\s?]+"), r"\1***"),                       # jeton Moodle dans le chemin
@@ -27,6 +27,8 @@ _MOTIFS = [
     (re.compile(r"(?i)([\"']?(?:password|passwd|mot_de_passe|token|wstoken|access_token|refresh_token|secret)[\"']?\s*[:=]\s*)"
                 r"(\"[^\"]*\"|'[^']*'|[^\s,&}\]]+)"), r"\1***"),                             # {"password": "…"}, password=…
     (re.compile(r"(?i)(anonymous_cal\.jsp\?)\S+"), r"\1***"),                              # lien ADE sans « data= » reconnu
+    # Google, reconnaissables seuls : jeton d'accès, jeton de renouvellement, code du projet.
+    (re.compile(r"ya29\.[\w.\-]+|(?<![\w/])1//[\w\-]{16,}|GOCSPX-[\w\-]+"), "***"),
 ]
 
 
