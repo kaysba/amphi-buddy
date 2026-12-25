@@ -6,9 +6,11 @@ import { connecter as partir } from "./donnees.js";
 
 const HTML = `<header class="modal-head"><div><h2 id="nbk-avant-titre" tabindex="-1">Connecter Google</h2></div></header>
   <div class="modal-form nbk-avant-texte"><p><strong>Prends ton compte Google personnel, pas celui de la fac.</strong></p>
-    <p>Google va t'avertir qu'il n'a pas validé Amphi Buddy : c'est normal pendant l'essai. Continue seulement si l'appli vient directement de la personne qui la développe.</p>
+    <p>Google va afficher «&nbsp;Google n'a pas validé cette appli&nbsp;». C'est normal : Amphi Buddy est un projet étudiant.</p>
+    <p>Pour continuer : Paramètres avancés, puis «&nbsp;Accéder à Amphi Buddy (non sécurisée)&nbsp;».</p>
+    <p>Google affiche l'adresse du développeur : continue seulement si c'est bien la personne qui t'a donné l'appli.</p>
     <p>L'accès demandé par Google couvre tous tes notebooks. Amphi Buddy n'utilise que ceux qu'il crée.</p>
-    <p>Si Google refuse l'accès, ton adresse n'est pas encore dans la liste d'essai : demande à être ajouté.</p></div>
+    <p>Si Google refuse l'accès, préviens la personne qui t'a donné l'appli.</p></div>
   <footer class="modal-foot"><button class="btn" type="button" data-nbk="fermer">Annuler</button>
     <button class="btn primary" type="button" data-nbk="continuer">Continuer vers Google</button></footer>`;
 let ouverte = null;

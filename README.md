@@ -226,15 +226,21 @@ Un zip donné en main propre, avec la connexion à Google déjà préparée : au
 **Si on te l'a donné**
 
 1. **Installer** : si Amphi Buddy est déjà ouvert, quitte-le (**Réglages → Quitter Amphi Buddy**). Décompresse `Amphi-Buddy-…-essai-windows.zip` et lance `amphi-buddy.exe` (avertissement Windows : voir [Premier lancement](#premier-lancement--les-avertissements-du-système)). Ouvre aussi une fois [notebook.google.com](https://notebook.google.com) avec ton compte Google **personnel**.
-2. **Connecter** : **Révision → Créer mon notebook**, lis la fenêtre, **Continuer vers Google**, choisis le même compte. Google prévient qu'il n'a pas validé Amphi Buddy : continue seulement si le zip vient directement de la personne qui développe l'appli. S'il refuse l'accès, demande-lui d'ajouter ton adresse.
-3. **Se reconnecter** : pendant l'essai, Google coupe la connexion au bout de 7 jours. Amphi Buddy affiche « Ta connexion à Google a expiré. » : clique sur **Reconnecter**. Tes notebooks et le suivi des envois ne bougent pas.
+2. **Connecter** : **Révision → Créer mon notebook**, lis la fenêtre, **Continuer vers Google**, choisis le même compte personnel. Google affiche « Google n'a pas validé cette appli » : c'est normal, Amphi Buddy est un projet étudiant. Pour continuer : **Paramètres avancés**, puis **Accéder à Amphi Buddy (non sécurisée)**. Google affiche l'adresse du développeur : continue seulement si c'est bien la personne qui t'a donné l'appli. L'accès demandé couvre tous tes notebooks ; Amphi Buddy n'utilise que ceux qu'il crée. Si Google refuse l'accès, préviens la personne qui t'a donné l'appli.
+3. **Se reconnecter** : la connexion est gardée d'une fois sur l'autre. Si Google la coupe (accès retiré, ou longtemps sans utilisation), Amphi Buddy affiche « Ta connexion à Google a expiré. » : clique sur **Reconnecter**. Tes notebooks et le suivi des envois ne bougent pas.
 4. **Tout retirer** : **Réglages → Gemini Notebook → Déconnecter** (ou [myaccount.google.com/permissions](https://myaccount.google.com/permissions)), supprime tes notebooks sur [notebook.google.com](https://notebook.google.com), puis **Réglages → Tout effacer de cet ordinateur** et supprime le dossier de l'application.
 
 **Pour la construire (développement)**
 
-Il faut un **second** projet Google Cloud, distinct du personnel : audience **External**, laissé en **Testing**, l'API Gemini Notebook activée, un client de type **Application de bureau**. Range son `client_secret….json` hors du dépôt. Il ne va ni dans le dépôt ni sur GitHub : les conditions de Google l'interdisent.
+Il faut un **second** projet Google Cloud, distinct du personnel, avec l'API Gemini Notebook activée. Dans [Google Auth Platform](https://console.cloud.google.com/auth/overview), **dans cet ordre** :
 
-- **Ajouter une adresse** : [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience), **Test users → Add users** (100 au maximum).
+1. Audience **External**, puis un client de type **Application de bureau**. Range son `client_secret….json` hors du dépôt. Il ne va ni dans le dépôt ni sur GitHub : les conditions de Google l'interdisent.
+2. Dans **Accès aux données**, déclare `https://www.googleapis.com/auth/notebook`, **avant** de publier : sinon Google répond par une erreur 500.
+3. Renseigne la page d'accueil et la [page de confidentialité](CONFIDENTIALITE.md).
+4. **Audience → Publish app** : le statut passe à **In production**. Les connexions faites avant sont à refaire.
+
+- **100 personnes au total**, sans remise à zéro : donne le zip uniquement à des personnes que tu connais.
+- Cette autorisation est classée **sensible** : pour distribuer plus largement, Google doit valider l'application.
 - **Essayer avec les sources** (quitte d'abord Amphi Buddy) : `py dashboard.py --google-commun "C:\chemin\vers\client_secret….json"`. L'identifiant n'est pas copié, mais te connecter pendant l'essai remplace ta connexion personnelle : il faudra la refaire.
 - **Construire** (Windows) :
 
@@ -277,6 +283,7 @@ Amphi Buddy ne liste, n'affiche et ne modifie jamais tes autres notebooks.
 
 ## Sécurité
 
+- Ce qui reste sur ton ordinateur et ce qui part ailleurs : la [page de confidentialité](CONFIDENTIALITE.md).
 - Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes qui ne viennent pas de `localhost`.
 - Tes réglages sont dans `settings.json`, dans [ton dossier de données](#où-sont-mes-données-) (lien ADE, adresse mail, couleurs, cours masqués, thème, options avancées), lisible par toi seul. **Jamais ton mot de passe.** Les jetons Moodle et Outlook y sont aussi.
 - Le lien ADE contient un jeton personnel : la page ne l'affiche jamais en entier, et le journal (`amphi-buddy.log`) masque les jetons, clés et liens personnels. Ne partage pas ton dossier de données ni des captures où ils apparaîtraient.

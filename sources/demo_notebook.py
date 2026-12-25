@@ -30,7 +30,7 @@ class Client:
         return self._expire
 
     def expirer(self):
-        """Comme chez Google au bout de 7 jours : on ne le découvre qu'au prochain appel."""
+        """Comme quand Google retire l'accès : on ne le découvre qu'au prochain appel."""
         self._perime = True
 
     def auth_url(self, port):

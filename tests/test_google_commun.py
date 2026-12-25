@@ -412,10 +412,11 @@ class DemoTest(unittest.TestCase):
 
 # ── 3. Ce que voit l'étudiant ────────────────────────────────
 PHRASES = ("Prends ton compte Google personnel, pas celui de la fac.",
-           "Google va t'avertir qu'il n'a pas validé Amphi Buddy : c'est normal pendant l'essai. Continue seulement si "
-           "l'appli vient directement de la personne qui la développe.",
+           "Google va afficher « Google n'a pas validé cette appli ». C'est normal : Amphi Buddy est un projet étudiant.",
+           "Pour continuer : Paramètres avancés, puis « Accéder à Amphi Buddy (non sécurisée) ».",
+           "Google affiche l'adresse du développeur : continue seulement si c'est bien la personne qui t'a donné l'appli.",
            "L'accès demandé par Google couvre tous tes notebooks. Amphi Buddy n'utilise que ceux qu'il crée.",
-           "Si Google refuse l'accès, ton adresse n'est pas encore dans la liste d'essai : demande à être ajouté.")
+           "Si Google refuse l'accès, préviens la personne qui t'a donné l'appli.")
 AUTRE = "Tu as peut-être choisi un autre compte Google."
 # La version d'essai : commun, pas encore connecté. `parti` : l'adresse où le navigateur est envoyé.
 ESSAI = """
@@ -445,8 +446,9 @@ class FenetreAvantGoogleTest(R.Court):
         self.assertEqual(r["ouvertes"], 0)
         html = F.net(r["html"])
         self.assertIn(">Connecter Google</h2>", html)
-        for phrase in PHRASES:
-            self.assertIn(phrase, html)
+        paragraphes = [re.sub(r"<[^>]+>", "", p).replace("&nbsp;", " ").strip() for p in re.findall(r"<p>(.*?)</p>", html, re.S)]
+        self.assertEqual(paragraphes, list(PHRASES))                  # ces phrases-là, dans cet ordre, et rien d'autre
+        self.assertIn(f"<strong>{PHRASES[0]}</strong>", html)
         self.assertIn('class="btn primary" type="button" data-nbk="continuer">Continuer vers Google</button>', html)
         self.assertIn('data-nbk="fermer">Annuler</button>', html)
 

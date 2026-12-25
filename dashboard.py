@@ -770,7 +770,7 @@ def api_notebook_auto(payload):
 
 
 def api_notebook_demo_expirer(_q, _force):
-    """--commun seulement, à ouvrir à la main : la connexion à Google tombe, comme au bout de 7 jours."""
+    """--commun seulement, à ouvrir à la main : la connexion à Google tombe, comme quand Google retire l'accès."""
     google.expirer()
     return {"ok": True}
 

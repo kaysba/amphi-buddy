@@ -15,6 +15,14 @@
 .nbk-avant h2:focus { outline: none; }
 .nbk-avant-texte { display: grid; gap: var(--s3); min-height: 0; line-height: 1.6; color: var(--ink-2); }
 .nbk-avant-texte p { margin: 0; }
+/* Sur un téléphone, tout tient sans défiler : marges resserrées, mêmes phrases. */
+@media (max-width: 759px) {
+  .modal.nbk-avant { max-height: 94vh; }
+  .nbk-avant .modal-head { padding: var(--s4) var(--s4) var(--s3); }
+  .nbk-avant .modal-form { padding: var(--s3) var(--s4) var(--s4); }
+  .nbk-avant .modal-foot { padding-inline: var(--s4); }
+  .nbk-avant-texte { gap: var(--s2); line-height: 1.45; }
+}
 
 .modal.nbk { width: min(640px, 100%); max-height: min(92vh, 800px); }
 .nbk h2:focus { outline: none; }                     /* le focus y est posé à chaque écran, sans que ce soit un bouton */

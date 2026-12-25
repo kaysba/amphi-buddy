@@ -55,7 +55,7 @@ class NonConnecte(SourceError):
 
 
 class Expiree(NonConnecte):
-    """Google a retiré l'accès (tous les 7 jours pendant l'essai) : ce n'est pas une déconnexion voulue."""
+    """Google a retiré l'accès (retiré par le compte, ou resté trop longtemps sans usage) : ce n'est pas une déconnexion voulue."""
 
     def __init__(self):
         super().__init__("Ta connexion à Google a expiré.")
