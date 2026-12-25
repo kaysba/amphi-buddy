@@ -1,3 +1,5 @@
+<img src="assets/amphi-buddy.png" alt="" width="72" height="72">
+
 # Amphi Buddy
 
 **Amphi Buddy** est ton tableau de bord d'étudiant, sur une seule page : emploi du temps ADE, cours et documents Moodle, devoirs à rendre, notes et derniers mails.
@@ -23,7 +25,7 @@ Amphi Buddy est une vraie application : tu la télécharges, tu double-cliques, 
    - **Windows** : ouvre le dossier `amphi-buddy` et double-clique `amphi-buddy.exe`.
    - **macOS** : double-clique `Amphi Buddy.app`.
    - **Linux** : `chmod +x amphi-buddy/amphi-buddy` (une seule fois), puis `./amphi-buddy/amphi-buddy`.
-4. Suis l'assistant (voir [plus bas](#4-suivre-lassistant)). Pour la lancer ensuite sans rouvrir le dossier : **Réglages → Créer un raccourci sur le bureau** (bureau et menu des applications).
+4. Suis l'assistant (voir [plus bas](#4-suivre-lassistant)). Pour la lancer ensuite sans rouvrir le dossier : **Réglages → Créer un raccourci sur le bureau** (bureau et menu des applications). Un raccourci créé avant le nouveau logo garde l'ancienne icône : recrée-le avec le même bouton.
 
 ### Premier lancement : les avertissements du système
 
@@ -414,7 +416,7 @@ python -m venv .venv-build
 - **Pas de console** sous Windows et macOS. Les erreurs vont dans `amphi-buddy.log` et, au démarrage, dans une page ouverte dans le navigateur.
 - **Chemins** : tout fichier embarqué (`web/`, `sources/profils/`, `assets/`) est retrouvé par `sources/chemins.py` (`ressource()`), qui gère le mode exe (`sys._MEIPASS`) et le mode sources.
 - **Licences** : `LICENSE` et `LICENCES-TIERCES.txt` partent avec l'application (dans `_internal/` sous Windows et Linux). Si une construction embarque une bibliothèque que `LICENCES-TIERCES.txt` ne cite pas, complète-le avant de publier.
-- **Icônes** : `python outils/generer_icones.py` (Pillow) régénère `assets/` à partir de la marque ; les fichiers générés sont commités.
+- **Icônes** : `python outils/generer_icones.py` (Pillow) régénère `assets/` et `web/img/` à partir du logo, `assets/logo-source.png` ; les fichiers générés sont commités.
 - **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives). `/api/ping` donne aussi l'empreinte du code chargé (la version seule pour l'exe) : au lancement, une instance dont l'empreinte diffère est remplacée.
 - **Publier** : change `__version__`, commite, puis **toi** crée le tag : `git tag v1.1.0 && git push origin v1.1.0`. Le workflow `.github/workflows/publier.yml` construit chaque système avec `construire.yml` (tests, puis `verifier_exe.py`), et crée une Release **en brouillon** dès que Windows et Linux ont réussi. macOS est construit à part et ajoute son archive à ce brouillon quand il finit ; s'il échoue, rien d'autre n'est bloqué, et si la Release est déjà publiée, il n'y ajoute rien. Relis le brouillon et publie-le sur GitHub. Un tag qui ne correspond pas à `__version__` est refusé.
 - Les exe ne sont pas signés (Windows : SmartScreen ; macOS : Gatekeeper). Ils ne sont pas non plus notarisés ; le build macOS est celui d'un runner Apple Silicon.

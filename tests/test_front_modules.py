@@ -150,7 +150,7 @@ class ModulesTest(unittest.TestCase):
 
 
 class IconesTest(unittest.TestCase):
-    """Un seul jeu d'icônes : js/core/icons.js. La favicon d'index.html (URL data: encodée) n'en fait pas partie."""
+    """Un seul jeu d'icônes : js/core/icons.js. Le logo (web/img, tests/test_logo.py) n'en fait pas partie."""
 
     def fichiers(self):
         for d, _, files in os.walk(WEB):

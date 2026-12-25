@@ -6,6 +6,23 @@ Les valeurs vivent dans `web/css/tokens.css`. Maquette de référence : `docs/ma
 
 Un accueil qu'on lit tranquillement : un en-tête sur un halo d'aurora (ramassé, pour que les rendus se voient sans défiler), une seule colonne de lecture centrée, beaucoup d'air, et les Notes dans un rail collé au bord droit. La couleur vient de l'aurora et de la palette des UE et des matières, tirée d'elle : la moyenne, les barres d'UE et les cours du planning. Le reste est encre sur fond uni.
 
+## La marque
+
+Le logo (un « A » blanc sur une aurore), source `assets/logo-source.png`, carrée, sans métadonnées. Il n'est jamais redessiné : seuls les coins sont arrondis (rayon 22,5 %, fond transparent).
+
+| Fichier | Taille | Sert à |
+|---|---|---|
+| `assets/amphi-buddy.png` | 512 | raccourci Linux, haut du README |
+| `assets/amphi-buddy.ico` | 16 à 256 | exe et raccourcis Windows |
+| `assets/amphi-buddy.icns` | jusqu'à 1024 | application et raccourcis macOS |
+| `web/img/logo.png` | 96, affiché en 28 | la marque : menu, connexion, assistant, page « arrêté » |
+| `web/img/favicon.png` | 48 | l'onglet |
+
+- Une seule règle, `.brand-mark` (`css/layout.css`). Décoratif (`aria-hidden`) : « Amphi Buddy » est écrit à côté.
+- Le bas du logo est très sombre : en thème sombre, un filet intérieur d'1 px (`--field`) en garde la forme.
+- Dans le menu, le logo est centré sur la colonne des icônes et le nom reste aligné avec leurs textes.
+- Si le logo change : remplacer la source, puis `python outils/generer_icones.py` (Pillow), et commiter les fichiers produits. La source 512 est agrandie pour l'entrée 1024 du `.icns` : une source de 1024 l'éviterait.
+
 ## Palette
 
 Huit jetons de base. Les autres en dérivent ou n'ont qu'un usage.

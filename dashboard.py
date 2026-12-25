@@ -130,7 +130,7 @@ except Exception:  # noqa: BLE001 — typiquement une erreur de syntaxe dans con
            traceback.format_exc())
 
 WEB_DIR = chemins.ressource("web")
-STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml"}
+STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
 
 # login, prénom (lu dans Moodle) et adresse mail proposée (profil Moodle, sinon identifiant@domaine de l'établissement)
 SESSION = {"ok": False, "login": "", "prenom": "", "mail": ""}

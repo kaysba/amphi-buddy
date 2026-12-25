@@ -6,7 +6,7 @@ import { state } from "../core/state.js";
 import { marqueHTML, profil } from "../core/etablissement.js";
 import { quitter } from "../features/appli/bureau.js";
 
-export const brandHTML = () => `<div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span translate="no">${marqueHTML()}</span></div>`;
+export const brandHTML = () => `<div class="brand"><span class="brand-mark" aria-hidden="true"></span><span translate="no">${marqueHTML()}</span></div>`;
 
 export function accountFields(me) {
   const lib = profil().libelles;

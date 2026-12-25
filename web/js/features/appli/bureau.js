@@ -5,6 +5,10 @@ import { esc } from "../../core/dom.js";
 import { marqueHTML } from "../../core/etablissement.js";
 import { closeModal, confirmModal } from "../../core/modal.js";
 
+// Le logo de la page « arrêté » : sous 760 px le menu est masqué et ne l'a pas chargé, et le serveur sera éteint.
+const logo = typeof Image === "function" ? new Image() : null;
+if (logo) logo.src = "/img/logo.png";
+
 // Section « Application » des Réglages. `app` vient de /api/me.
 export const sectionApplication = (app) => `
   <section class="panel set-sec" aria-labelledby="set-app"><h2 id="set-app">Application</h2>
