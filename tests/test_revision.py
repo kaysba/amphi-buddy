@@ -643,6 +643,25 @@ class VerificationTest(Page):
         """)
         self.assertEqual(r, [3, [105, 106, 107, 105, 106, 107]])
 
+    def test_un_minuteur_qui_sonne_1_ms_trop_tot_revoit_quand_meme_la_derniere(self):
+        """setTimeout peut sonner environ 1 ms avant l'heure que donne Date.now() : la dernière matière ne doit pas être sautée."""
+        r = self.node(self.TROIS + """
+            let maintenant = Date.now(), n = 0;                // l'heure est à nous : elle n'avance que quand on le dit
+            Date.now = () => maintenant;
+            const longs = [], vrai = globalThis.setTimeout;    // les longs délais attendent qu'on les fasse sonner
+            globalThis.setTimeout = (f, ms, ...a) => (ms > 10000 ? longs.push({ f, ms }) : vrai(f, ms, ...a));
+            const sonner = async (avance) => { const m = longs.at(-1); maintenant += m.ms - avance; m.f(); await pause(40); };
+            D.reglages.revision = 600000;
+            const repondre = routes["/api/notebook/cours"];
+            routes["/api/notebook/cours"] = (c) => { const r = repondre(c); if (++n <= 3) maintenant += 20000; return r; };
+            await montrer();
+            ecoutes.visibilitychange();                        // aucune minute n'est finie : on attend la première
+            await sonner(0);                                   // à l'heure : la première est revue, les autres plus tard
+            await sonner(1);                                   // 1 ms trop tôt pour la dernière
+            dire(verifs());
+        """)
+        self.assertEqual(r, [105, 106, 107, 105, 106, 107])
+
     def test_une_par_une_meme_si_la_page_est_redessinee(self):
         r = self.node(self.TROIS + """
             let en_cours = 0, ensemble = 0;
