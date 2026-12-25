@@ -1,6 +1,6 @@
 # Confidentialité d'Amphi Buddy
 
-*Dernière mise à jour : 25 décembre 2026*
+*Dernière mise à jour : 24 décembre 2026*
 
 Amphi Buddy est une application étudiante, gratuite et open source, qui fonctionne sur ton ordinateur. Elle n'est ni un service officiel de l'université, ni un produit de Google.
 
@@ -11,7 +11,17 @@ Amphi Buddy est une application étudiante, gratuite et open source, qui fonctio
 
 ## Ce qui reste sur ton ordinateur
 
-Tes réglages, tes jetons de connexion, le suivi des documents envoyés et le journal de l'application. Ton mot de passe n'est jamais enregistré sur le disque : il sert seulement à te connecter aux services de ton université.
+Dans le dossier de données d'Amphi Buddy :
+
+- tes réglages (dont ton lien d'emploi du temps et ton adresse mail) et tes jetons de connexion ;
+- ton identifiant, ton prénom et ton adresse mail mémorisés, si tu coches « Se souvenir de moi » ;
+- l'état de tes devoirs ;
+- les documents préparés pour réviser ;
+- le suivi des documents envoyés et le journal de l'application.
+
+Dans ton navigateur : le thème, tes cases « Revu » et ce que tu as déjà vu, pour « Depuis ta dernière visite » (titres, horaires et salles de tes cours, dates limites, identifiants des devoirs, des documents et des notes, jamais la valeur d'une note).
+
+Ton mot de passe n'est jamais enregistré sur le disque : il sert seulement à te connecter aux services de ton université.
 
 L'application échange directement avec les services que tu utilises : Moodle, l'emploi du temps, les notes et, si tu les connectes, tes mails Outlook et Gemini Notebook.
 
@@ -31,7 +41,8 @@ L'utilisation des informations reçues des API Google respecte les [règles de G
 
 - **Réglages → Gemini Notebook → Déconnecter**, ou <https://myaccount.google.com/permissions>.
 - Tes notebooks restent chez Google : supprime-les sur <https://notebook.google.com>.
-- **Réglages → Tout effacer de cet ordinateur** supprime tes réglages et tes connexions. Le journal reste dans le dossier de données, que tu peux supprimer.
+- **Réglages → Tout effacer de cet ordinateur** supprime tes réglages, tes connexions, les documents préparés et les données du navigateur. **Il ne retire pas l'accès chez Google** : clique d'abord sur **Déconnecter**.
+- **Tout effacer** garde le journal, ton `config.py` s'il existe (il peut contenir un jeton Moodle), l'identifiant de ton projet Google (`google_client.json`) s'il y en a un, et les icônes de raccourci. Pour tout enlever, supprime ensuite le dossier de données.
 
 ## Contact
 
