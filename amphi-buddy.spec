@@ -24,7 +24,12 @@ icone = os.path.join(RACINE, ICONES[sys.platform]) if sys.platform in ICONES els
 
 # Fichiers embarqués : tout passe par sources/chemins.py (ressource()), qui les retrouve dans sys._MEIPASS.
 datas = [("web", "web"), ("sources/profils", "sources/profils"), ("assets", "assets")]
+# La licence du code et celles des composants tiers ; celle de la police (OFL.txt) part avec web.
+datas += [("LICENSE", "."), ("LICENCES-TIERCES.txt", ".")]
 datas += collect_data_files("certifi")         # cacert.pem : HTTPS et mails sous macOS (chemins.certificats_embarques)
+# Version d'essai seulement : l'identifiant Google commun, quand outils/construire_amis.py le demande. Jamais en CI.
+if os.environ.get("AMPHI_GOOGLE_COMMUN"):
+    datas.append((os.environ["AMPHI_GOOGLE_COMMUN"], "."))
 
 a = Analysis(  # noqa: F821
     ["dashboard.py"], pathex=[RACINE], datas=datas, hiddenimports=[],

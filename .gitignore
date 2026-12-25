@@ -1,4 +1,9 @@
 config.py
+# Identifiant du projet Google Cloud (Gemini Notebook)
+client_secret*.json
+google_client.json
+google_commun.json
+client_commun*.json
 .cache/
 __pycache__/
 *.pyc

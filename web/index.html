@@ -17,28 +17,30 @@
   <link rel="stylesheet" href="/css/views/notes.css">
   <link rel="stylesheet" href="/css/views/ds.css">
   <link rel="stylesheet" href="/css/views/reviser.css">
+  <link rel="stylesheet" href="/css/views/notebook.css">
+  <link rel="stylesheet" href="/css/views/revision.css">
   <link rel="stylesheet" href="/css/views/depot.css">
   <link rel="stylesheet" href="/css/views/login.css">
   <link rel="stylesheet" href="/css/views/setup.css">
   <link rel="stylesheet" href="/css/views/reglages.css">
   <link rel="stylesheet" href="/css/views/arret.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B5FD6'/%3E%3Crect x='8' y='19' width='16' height='4' rx='2' fill='%23F98012'/%3E%3Crect x='8' y='9' width='10' height='4' rx='2' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="/img/favicon.png">
 </head>
 <body>
   <div class="app">
     <aside class="side">
       <a class="brand" href="#/">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span class="brand-mark" aria-hidden="true"></span>
         <span translate="no" id="brand-name">Amphi Buddy</span>
       </a>
       <nav class="nav" aria-label="Navigation principale">
         <a href="#/" data-route="home"><span data-icon="home" data-size="20"></span>Aujourd'hui</a>
         <a href="#/planning" data-route="planning"><span data-icon="calendar" data-size="20"></span>Planning</a>
         <a href="#/ressources" data-route="ressources"><span data-icon="folder" data-size="20"></span>Ressources</a>
+        <a href="#/revision" data-route="revision"><span data-icon="revision" data-size="20"></span>Révision</a>
         <a href="#/devoirs" data-route="devoirs"><span data-icon="todo" data-size="20"></span>Devoirs<b class="count" id="nav-devoirs"></b></a>
         <a href="#/notes" data-route="notes"><span data-icon="bars" data-size="20"></span>Notes<b class="count" id="nav-notes"></b></a>
         <a href="#/mails" data-route="mails"><span data-icon="mail" data-size="20"></span>Mails<b class="count" id="nav-mails"></b></a>
-        <a href="#/reglages" data-route="reglages" class="only-mobile"><span data-icon="settings" data-size="20"></span>Réglages</a>
       </nav>
       <div class="side-foot">
         <ul class="sources" id="sources" aria-label="État des connexions"></ul>
@@ -55,6 +57,7 @@
         <button class="side-btn" id="logout" type="button">Se déconnecter</button>
       </div>
     </aside>
+    <a class="roue" href="#/reglages" data-route="reglages" aria-label="Réglages"><span data-icon="gear" data-size="20"></span></a>
     <main class="main" id="main" tabindex="-1"></main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

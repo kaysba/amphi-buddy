@@ -1,5 +1,5 @@
 # Outils de CONSTRUCTION seulement (exe, icônes). L'application, elle, n'a aucune dépendance : bibliothèque standard.
 #   python -m venv .venv-build && .venv-build/bin/pip install -r requirements-build.txt     (Windows : .venv-build\Scripts\pip)
 pyinstaller==6.22.3
-Pillow>=10         # outils/generer_icones.py : seulement si la marque change
+Pillow>=10         # outils/generer_icones.py : seulement si le logo change
 certifi            # embarqué dans l'exe : certificats HTTPS sous macOS, dont Python n'a pas le magasin système

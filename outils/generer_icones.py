@@ -1,59 +1,68 @@
 #!/usr/bin/env python3
-"""Génère les icônes de l'application dans assets/ (amphi-buddy.png, .ico, .icns) à partir de la marque (brand-mark).
+"""Génère les icônes et les images de l'interface à partir du logo, assets/logo-source.png (carré).
 
-Outil de construction : nécessite Pillow (requirements-build.txt), jamais lancé à l'exécution. Les fichiers générés sont
-commités ; ce script ne sert que si la marque change.   python outils/generer_icones.py
+  assets/amphi-buddy.png (512), .ico (16 à 256), .icns       l'application et ses raccourcis
+  web/img/logo.png (96), web/img/favicon.png (48)            la marque dans l'interface et dans l'onglet
+
+Le dessin n'est pas modifié : réduction, coins arrondis, fond transparent autour. Les métadonnées sont retirées, de la
+source aussi. Outil de construction : nécessite Pillow (requirements-build.txt), jamais lancé à l'exécution. Les fichiers
+générés sont commités ; ce script ne sert que si le logo change.   python outils/generer_icones.py
 """
 import os
+import struct
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
-ICI = os.path.dirname(os.path.abspath(__file__))
-SORTIE = os.path.join(os.path.dirname(ICI), "assets")
-BLEU = (0x27, 0x48, 0xD8)          # --blue de web/css/tokens.css (le « brand-mark »)
-FOND = (0xF6, 0xF7, 0xFD)
-AURORA = [((79, 124, 255), 0.55, (0.25, 0.12), 0.62), ((165, 107, 255), 0.45, (0.62, 0.05), 0.55),
-          ((53, 208, 200), 0.42, (0.9, 0.3), 0.5)]   # mêmes teintes que --aurora-1/2/3
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(RACINE, "assets")
+WEB = os.path.join(RACINE, "web", "img")
+SOURCE = os.path.join(ASSETS, "logo-source.png")
+ARRONDI = 0.225                                  # rayon des coins, en part du côté
+ICO = (16, 24, 32, 48, 64, 128, 256)
+ICNS = (32, 64, 128, 256, 512, 1024)
+BLOCS = (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND")     # ce qui suffit à l'image ; le reste est une métadonnée
 
 
-def dessiner(taille=1024):
-    """Carré arrondi clair, halo d'aurora en haut, disque bleu de la marque au centre."""
-    s = taille
-    fond = Image.new("RGBA", (s, s), FOND + (255,))
-    for (r, g, b), alpha, (cx, cy), rayon in AURORA:
-        halo = Image.new("L", (s, s), 0)
-        d = ImageDraw.Draw(halo)
-        rx = int(rayon * s)
-        d.ellipse([cx * s - rx, cy * s - rx, cx * s + rx, cy * s + rx], fill=int(255 * alpha))
-        halo = halo.filter(ImageFilter.GaussianBlur(s * 0.12))
-        fond.paste(Image.new("RGBA", (s, s), (r, g, b, 255)), (0, 0), halo)
-    # disque, avec un léger relief
-    d = int(s * 0.46)
-    x0 = (s - d) // 2
-    ombre = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(ombre).ellipse([x0, x0 + s * 0.025, x0 + d, x0 + d + s * 0.025], fill=90)
-    ombre = ombre.filter(ImageFilter.GaussianBlur(s * 0.02))
-    fond.paste(Image.new("RGBA", (s, s), (18, 26, 53, 255)), (0, 0), ombre)
-    disque = Image.new("L", (s * 2, s * 2), 0)
-    ImageDraw.Draw(disque).ellipse([x0 * 2, x0 * 2, (x0 + d) * 2, (x0 + d) * 2], fill=255)
-    disque = disque.resize((s, s), Image.LANCZOS)
-    fond.paste(Image.new("RGBA", (s, s), BLEU + (255,)), (0, 0), disque)
-    # carré arrondi (anticrénelé par suréchantillonnage)
-    masque = Image.new("L", (s * 2, s * 2), 0)
-    ImageDraw.Draw(masque).rounded_rectangle([0, 0, s * 2 - 1, s * 2 - 1], radius=int(s * 2 * 0.225), fill=255)
-    masque = masque.resize((s, s), Image.LANCZOS)
-    fond.putalpha(ImageChops.multiply(fond.getchannel("A"), masque))
-    return fond
+def nettoyer(chemin):
+    """Retire les métadonnées d'un PNG sans toucher à ses pixels (les blocs gardés sont recopiés tels quels)."""
+    with open(chemin, "rb") as f:
+        donnees = f.read()
+    propre, i = donnees[:8], 8
+    while i < len(donnees):
+        longueur, nom = struct.unpack(">I4s", donnees[i:i + 8])
+        if nom in BLOCS:
+            propre += donnees[i:i + 12 + longueur]
+        i += 12 + longueur
+    if propre != donnees:
+        with open(chemin, "wb") as f:
+            f.write(propre)
+
+
+def arrondie(source, cote):
+    """Le logo à `cote` pixels, réduit depuis la source, coins arrondis (anticrénelés par suréchantillonnage)."""
+    image = source.resize((cote, cote), Image.LANCZOS)
+    grand = cote * 8
+    masque = Image.new("L", (grand, grand), 0)
+    ImageDraw.Draw(masque).rounded_rectangle([0, 0, grand - 1, grand - 1], radius=grand * ARRONDI, fill=255)
+    image.putalpha(ImageChops.multiply(image.getchannel("A"), masque.resize((cote, cote), Image.BOX)))
+    return image
 
 
 def main():
-    os.makedirs(SORTIE, exist_ok=True)
-    grande = dessiner(1024)
-    grande.resize((512, 512), Image.LANCZOS).save(os.path.join(SORTIE, "amphi-buddy.png"))
-    grande.save(os.path.join(SORTIE, "amphi-buddy.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    grande.save(os.path.join(SORTIE, "amphi-buddy.icns"))
-    print("Icônes écrites dans", SORTIE)
+    nettoyer(SOURCE)
+    source = Image.open(SOURCE).convert("RGBA")
+    if source.width != source.height:
+        sys.exit("Le logo source doit être carré : " + SOURCE)
+    images = {c: arrondie(source, c) for c in sorted({*ICO, *ICNS, 96})}
+    os.makedirs(WEB, exist_ok=True)
+    images[512].save(os.path.join(ASSETS, "amphi-buddy.png"), optimize=True)
+    images[256].save(os.path.join(ASSETS, "amphi-buddy.ico"), sizes=[(c, c) for c in ICO],
+                     append_images=[images[c] for c in ICO if c != 256])
+    images[1024].save(os.path.join(ASSETS, "amphi-buddy.icns"), append_images=[images[c] for c in ICNS if c != 1024])
+    images[96].save(os.path.join(WEB, "logo.png"), optimize=True)
+    images[48].save(os.path.join(WEB, "favicon.png"), optimize=True)
+    print("Images écrites dans", ASSETS, "et", WEB)
 
 
 if __name__ == "__main__":

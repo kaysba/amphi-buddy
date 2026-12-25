@@ -3,7 +3,7 @@
 import { postJSON } from "../../core/api.js";
 import { courseFor } from "../../core/cours.js";
 import { iso } from "../../core/dates.js";
-import { $ } from "../../core/dom.js";
+import { $, copier } from "../../core/dom.js";
 import { dsTitle } from "../../core/ds.js";
 import { emit } from "../../core/events.js";
 import { openModal } from "../../core/modal.js";
@@ -14,9 +14,6 @@ import { ouvrir, preparer } from "./preparer.js";
 import { COPIE_REFUSEE, choixHTML, compteTexte, documentsHTML, dossierHTML, resultatHTML } from "./vues.js";
 
 const deux = (n) => String(n).padStart(2, "0");
-async function copier(texte) {
-  try { await navigator.clipboard.writeText(texte); return true; } catch { return false; }
-}
 
 /* ds : créneau de la page ; cours : celui de l'adresse ; documents et releve : les réponses que la page a déjà demandées. */
 export function ouvrirRevision({ ds, cours, documents, releve }) {

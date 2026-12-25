@@ -17,8 +17,11 @@
 .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; padding: var(--s8) var(--s4) var(--s6); }
 .brand { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s3); font-weight: 600; font-size: var(--fs-sm); line-height: 1.35; }
 .brand small { display: block; font-weight: 400; color: var(--muted); font-size: var(--fs-xs); }
-.brand-mark { width: 20px; height: 20px; border-radius: 50%; background: var(--blue); flex: none; }
-.brand-mark i { display: none; }
+/* La marque : le logo (outils/generer_icones.py). Son bas est très sombre : un filet en garde la forme en thème sombre. */
+.brand-mark { width: 28px; height: 28px; border-radius: 22.5%; background: url("/img/logo.png") center / cover; flex: none; }
+:root[data-theme="dark"] .brand-mark { box-shadow: inset 0 0 0 1px var(--field); }
+/* Dans le menu, le logo reste centré sur les icônes et le nom aligné avec leurs textes. */
+.side .brand { gap: var(--s2); padding-left: var(--s2); }
 
 .nav { display: grid; gap: var(--s1); margin-top: var(--s8); }
 .nav a, .side-link, .side-foot .side-btn {
@@ -31,7 +34,7 @@
 .nav .count { margin-left: auto; font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--orange-ink); }
 .nav .count:empty { display: none; }
 .nav .count.calm, #nav-notes { color: var(--muted); }
-.nav .only-mobile { display: none; }
+.roue { display: none; }          /* sous 760 px, les Réglages : voir plus bas */
 
 .side-foot { margin-top: auto; padding-top: var(--s6); display: grid; }
 .side-foot .side-btn { width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; }
@@ -62,6 +65,7 @@
 /* ── Mobile : le menu devient la barre du bas ───────────── */
 @media (max-width: 759px) {
   .app { grid-template-columns: minmax(0, 1fr); }
+  body:not(.locked) .app { grid-template-rows: auto 1fr; }   /* la roue garde sa hauteur : une page courte ne descend pas */
   .side {
     position: fixed; inset: auto 0 0; height: auto; z-index: 10; overflow: visible;
     padding: var(--s1) var(--s1) max(var(--s1), env(safe-area-inset-bottom));
@@ -69,17 +73,24 @@
   }
   .brand, .side-foot { display: none; }
   .nav { grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 0; width: 100%; margin: 0; }
-  .nav .only-mobile { display: flex; }
+  /* Dans le flux, au-dessus du contenu : elle ne recouvre jamais un titre ni un bouton. */
+  .roue { display: grid; place-items: center; justify-self: end; width: 44px; height: 44px; margin: var(--s1) var(--s1) 0 0; border-radius: var(--r-lg); color: var(--ink-2); }
+  .roue[aria-current="page"] { background: var(--select); color: var(--ink); }
   .nav a { position: relative; flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; min-width: 44px; padding: 0 2px; border-radius: var(--r-sm); font-size: var(--fs-xs); letter-spacing: -0.02em; }
   .nav a[aria-current="page"], .app:has(.home-grid) .nav a[aria-current="page"] { background: var(--select); }
   .nav .count { position: absolute; top: 2px; left: calc(50% + 10px); margin: 0; }
-  .main { padding: var(--s6) var(--s4) 96px; }
+  .main { padding: 0 var(--s4) 96px; }
 }
 
-@media (max-width: 380px) { .nav a { min-width: 0; padding: 0; letter-spacing: -0.03em; } }
+@media (max-width: 380px) {
+  .nav a { min-width: 0; padding: 0; letter-spacing: -0.03em; }
+  .nav .count { left: calc(50% + 8px); }
+  .nav a:last-child { min-width: 40px; }         /* son compteur, même à deux chiffres, reste dans l'écran */
+}
 
 /* ── Écrans sans menu (connexion, assistant) ────────────── */
 .locked .side { display: none; }
+.locked .roue { display: none; }
 .locked .app { grid-template-columns: minmax(0, 1fr); }
 .locked .main { padding: 0 var(--s4); }
 .locked .brand small { color: var(--ink-2); }   /* posé sur l'aurora */
