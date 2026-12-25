@@ -16,6 +16,8 @@ Amphi Buddy est une vraie application : tu la télécharges, tu double-cliques, 
    - Windows : `Amphi-Buddy-…-Windows.zip`
    - macOS : `Amphi-Buddy-…-macOS.zip` (Mac avec puce Apple ; sur un Mac Intel, passe par [l'installation depuis les sources](#installer-depuis-les-sources-avec-python))
    - Linux : `Amphi-Buddy-…-Linux.tar.gz`
+
+   L'archive macOS est ajoutée après les deux autres et peut manquer : dans ce cas, passe par [l'installation depuis les sources](#installer-depuis-les-sources-avec-python).
 2. Décompresse l'archive dans un dossier à toi (Documents, Applications…). Ne lance pas l'exe depuis l'archive ouverte.
 3. Lance-la :
    - **Windows** : ouvre le dossier `amphi-buddy` et double-clique `amphi-buddy.exe`.
@@ -131,7 +133,7 @@ Tout se change dans la page **Réglages** (en bas de la barre latérale, ou la r
 - **Affichage** : thème (système, clair, sombre) et cours Moodle à masquer (un mot par ligne).
 - **Avancé** : durées de cache et port (pris en compte au prochain lancement).
 - **Gemini Notebook** : seulement après [sa mise en place](#gemini-notebook-facultatif). État du compte Google, **Connecter** ou **Déconnecter**.
-- **Tout effacer de cet ordinateur** : supprime la session, les jetons, les documents préparés pour réviser et tous les réglages ; l'assistant revient. L'identifiant de ton projet Google, s'il y en a un, reste.
+- **Tout effacer de cet ordinateur** : supprime la session, les jetons, les documents préparés pour réviser et tous les réglages ; l'assistant revient. L'identifiant de ton projet Google, s'il y en a un, reste. L'accès donné à Google n'est pas retiré : clique d'abord sur **Déconnecter**.
 
 ![Page Réglages](docs/captures/reglages.png)
 
@@ -189,7 +191,7 @@ Depuis la page **Devoirs**, **Déposer** envoie tes fichiers à Moodle sans quit
 - **Planning** : vue jour ou semaine, navigation semaine précédente / suivante.
 - **Ressources** : tous les documents de tes cours, filtrables (Cours, TD, TP, Examens), groupés par section Moodle ou par type, avec recherche. Le bouton de téléchargement passe par le serveur local, donc pas besoin d'être connecté à Moodle dans le navigateur.
 - **Révision** : tes prochains DS avec, pour chacun, un seul bouton (**Réviser** si la matière a un notebook, sinon **Préparer**) et, avec [Gemini Notebook](#gemini-notebook-facultatif), une ligne par matière : ce qui reste à envoyer et de quoi réviser.
-- **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir plus bas) ; le lien vers la page Moodle reste toujours disponible.
+- **Devoirs** : en retard, cette semaine, plus tard, déjà rendus. **Déposer** ouvre un panneau de dépôt (voir [plus haut](#dépôt-de-devoirs)) ; le lien vers la page Moodle reste toujours disponible.
 - **Notes** : moyenne, rang et UE du semestre (par UE ou par matière, avec toutes les évaluations). Les nouvelles notes sont signalées pendant 7 jours, ou jusqu'à ce que tu ouvres la page.
 - **Mails** : 25 derniers mails de la boîte de réception.
 - **Réglages** : lien ADE, mails, couleurs, thème, cours masqués (voir plus haut).
@@ -259,7 +261,7 @@ Il faut un **second** projet Google Cloud, distinct du personnel, avec l'API Gem
 - Quand le prof ajoute ou remplace un document, **Envoyer les nouveautés** le propose. Une version remplacée est envoyée à côté de l'ancienne, que tu retires toi-même dans Gemini Notebook.
 - **Envoyer tout seul les nouveaux documents** (dans la même fenêtre, désactivé au départ) : ils partent quand tu ouvres la matière dans Ressources ou la page d'un de ses DS, y compris ceux que tu avais décochés. Les documents modifiés ne partent jamais tout seuls.
 - **Révision** (**Réviser**, sur une matière ou un DS) ou **page d'un DS** (**Réviser dans mon notebook**) : l'application prépare un quiz, une fiche, un DS blanc ou une explication. La consigne est copiée et ton notebook s'ouvre : colle-la avec **Ctrl+V**.
-- Si Google refuse parce que tu n'as jamais ouvert Gemini Notebook, ou parce que l'API n'est pas activée, la fenêtre propose d'y aller, puis **Réessayer**.
+- Si Google refuse parce que tu n'as jamais ouvert Gemini Notebook, ou, avec ton propre projet, parce que l'API n'est pas activée, la fenêtre propose d'y aller, puis **Réessayer**.
 - Si tu supprimes un notebook chez Google, Amphi Buddy le signale et te propose d'en créer un nouveau. Il ne l'oublie jamais sans te demander.
 
 ### Ce qui part chez Google
@@ -293,7 +295,7 @@ Amphi Buddy ne liste, n'affiche et ne modifie jamais tes autres notebooks.
 - **Gemini Notebook** : l'identifiant de ton projet (`google_client.json`), les jetons Google (`google_token.json`, gardés comme ceux de Moodle et d'Outlook, et jamais envoyés avec un autre identifiant que celui qui les a obtenus) et le suivi des envois (`notebooks.json`) restent dans ton dossier de données. **Se déconnecter** d'Amphi Buddy arrête l'envoi en cours et efface les jetons ; le suivi reste.
 - Ce dossier est hors du dépôt : rien de personnel ne risque d'être poussé sur Git. `config.py` est dans `.gitignore` ; si tu modifies le code, vérifie quand même avec `git status` avant chaque push.
 - Les routes qui arrêtent l'application, créent un raccourci ou préparent un dossier de révision (`/api/quit`, `/api/raccourci`, `/api/reviser`, `/api/reviser/ouvrir`) exigent un en-tête `Origin` local, comme toutes les actions sur Gemini Notebook : aucun site web ne peut les déclencher.
-- Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal, ton `config.py` et `google_client.json`).
+- Pour tout réinitialiser : **Réglages → Tout effacer de cet ordinateur** (il garde le journal, ton `config.py`, `google_client.json` et les icônes de raccourci ; il ne retire pas l'accès chez Google, **Déconnecter** le fait).
 - **Ancienne installation** : si tu utilisais les sources avec un dossier `.cache/`, il est déplacé une seule fois vers le dossier de données au premier lancement (noté dans le journal). Rien à refaire.
 
 ## Dépannage
@@ -354,6 +356,7 @@ Pour chaque option, le dashboard prend dans l'ordre :
 4. sinon la valeur par défaut (`sources/defaults.py`).
 
 Un `MOODLE_URL` ou un `NOTES_URL` défini dans `config.py` l'emporte donc toujours sur le profil. Sans réglage `ETABLISSEMENT`, l'établissement est `unica-iut` : les installations existantes marchent sans rien changer.
+
 **Ancienne installation** : un `config.py` d'une version précédente marche tel quel, sans rien changer. Ses valeurs apparaissent dans Réglages (avec la mention « vient de config.py ») ; `PRENOM`, `MAIL_ADRESSE` et `ADE_ICAL_URL` y servent seulement de valeur de départ, et un changement fait dans la page passe devant. Avec un `config.py`, l'assistant ne s'affiche pas : l'écran de connexion habituel apparaît.
 
 #### Ajouter un établissement
@@ -410,9 +413,16 @@ python -m venv .venv-build
 - **Un dossier, pas un seul fichier.** Un exe unique se décompresse dans un dossier temporaire à chaque lancement : 1,6 s de démarrage contre 0,6 s sous Windows, et c'est le comportement que les antivirus jugent suspect. Le dossier est publié en archive, donc un seul fichier à télécharger. `AMPHI_UN_FICHIER=1 pyinstaller amphi-buddy.spec` produit tout de même un exe unique.
 - **Pas de console** sous Windows et macOS. Les erreurs vont dans `amphi-buddy.log` et, au démarrage, dans une page ouverte dans le navigateur.
 - **Chemins** : tout fichier embarqué (`web/`, `sources/profils/`, `assets/`) est retrouvé par `sources/chemins.py` (`ressource()`), qui gère le mode exe (`sys._MEIPASS`) et le mode sources.
+- **Licences** : `LICENSE` et `LICENCES-TIERCES.txt` partent avec l'application (dans `_internal/` sous Windows et Linux). Si une construction embarque une bibliothèque que `LICENCES-TIERCES.txt` ne cite pas, complète-le avant de publier.
 - **Icônes** : `python outils/generer_icones.py` (Pillow) régénère `assets/` à partir de la marque ; les fichiers générés sont commités.
 - **Version** : un seul numéro, `__version__` dans `sources/__init__.py` (Réglages, `/api/ping`, noms des archives). `/api/ping` donne aussi l'empreinte du code chargé (la version seule pour l'exe) : au lancement, une instance dont l'empreinte diffère est remplacée.
-- **Publier** : change `__version__`, commite, puis **toi** crée le tag : `git tag v1.1.0 && git push origin v1.1.0`. Le workflow `.github/workflows/publier.yml` teste, construit les trois systèmes, vérifie chaque exe (`verifier_exe.py`) et attache les archives à une Release **en brouillon** ; relis-la et publie-la sur GitHub. Il refuse un tag qui ne correspond pas à `__version__`.
+- **Publier** : change `__version__`, commite, puis **toi** crée le tag : `git tag v1.1.0 && git push origin v1.1.0`. Le workflow `.github/workflows/publier.yml` construit chaque système avec `construire.yml` (tests, puis `verifier_exe.py`), et crée une Release **en brouillon** dès que Windows et Linux ont réussi. macOS est construit à part et ajoute son archive à ce brouillon quand il finit ; s'il échoue, rien d'autre n'est bloqué, et si la Release est déjà publiée, il n'y ajoute rien. Relis le brouillon et publie-le sur GitHub. Un tag qui ne correspond pas à `__version__` est refusé.
 - Les exe ne sont pas signés (Windows : SmartScreen ; macOS : Gatekeeper). Ils ne sont pas non plus notarisés ; le build macOS est celui d'un runner Apple Silicon.
 
 `tests/fixtures/notes_reel_anonyme.json` est une vraie réponse anonymisée de la passerelle de notes : elle est ignorée par git, ne la partage pas (les tests qui en ont besoin sont sautés sans elle).
+
+## Licence
+
+Le code est sous [licence MIT](LICENSE). La police Schibsted Grotesk garde la sienne, la [SIL Open Font License](web/fonts/OFL.txt). L'application construite embarque aussi Python, OpenSSL, PyInstaller et d'autres composants : leurs licences sont dans [LICENCES-TIERCES.txt](LICENCES-TIERCES.txt).
+
+La licence ne couvre ni les documents de tes profs, ni les noms et les services de l'université, de Google ou de Microsoft.

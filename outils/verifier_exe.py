@@ -3,7 +3,7 @@
 
   python outils/verifier_exe.py dist/amphi-buddy/amphi-buddy [--port 8799] [--version 1.0.0]
 
-Affiche le temps de démarrage et la taille ; sort avec un code non nul au moindre écart (CI : .github/workflows/publier.yml).
+Affiche le temps de démarrage et la taille ; sort avec un code non nul au moindre écart (CI : .github/workflows/construire.yml).
 """
 import argparse
 import json

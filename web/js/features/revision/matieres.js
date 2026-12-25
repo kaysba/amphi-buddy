@@ -14,6 +14,7 @@ import { ouvrirRevisionNotebook } from "../notebook/reviser.js";
 import { DS_MONTRES, acteHTML, connexionHTML, dsHTML, etatHTML, listeHTML, renvoiHTML } from "./vues.js";
 
 const RETOUR = "#/revision";
+const MARGE = 20;                      // ms : un minuteur peut sonner un rien avant l'heure que donne Date.now()
 let tout = false, deplie = false;      // « Voir les autres » et le bloc replié restent ouverts d'un affichage à l'autre
 let file = Promise.resolve();          // les vérifications se suivent, même d'une page redessinée à la suivante
 
@@ -144,7 +145,7 @@ export function pageRevision(zone, { ouvrir, confirmer } = {}) {
     clearTimeout(reprise);
     const plusTard = carnets().map(reste).filter(Boolean);
     serie();
-    if (plusTard.length) reprise = setTimeout(() => { if (!document.hidden) serie(); }, Math.max(...plusTard));
+    if (plusTard.length) reprise = setTimeout(() => { if (!document.hidden) serie(); }, Math.max(...plusTard) + MARGE);
   }
 
   // Pendant un envoi (fenêtre fermée), sa matière se relit de temps en temps.

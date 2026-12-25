@@ -824,11 +824,32 @@ class SpecTest(unittest.TestCase):
         return recu["datas"]
 
     def test_sans_la_variable_la_construction_ne_change_pas(self):
-        self.assertEqual(self.datas(), [("web", "web"), ("sources/profils", "sources/profils"), ("assets", "assets")])
+        self.assertEqual(self.datas(), [("web", "web"), ("sources/profils", "sources/profils"), ("assets", "assets"), ("LICENSE", "."),
+                                        ("LICENCES-TIERCES.txt", ".")])
 
     def test_avec_elle_l_identifiant_en_plus(self):
         chemin = os.path.join(tempfile.gettempdir(), "x", "google_commun.json")
         self.assertEqual(self.datas(chemin), [*self.datas(), (chemin, ".")])
+
+    def test_les_licences_partent_avec_l_application(self):
+        datas = self.datas()
+        self.assertIn(("LICENSE", "."), datas)
+        self.assertIn(("LICENCES-TIERCES.txt", "."), datas)
+        self.assertIn(("web", "web"), datas)                        # la police et sa licence OFL sont dedans
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "web", "fonts", "OFL.txt")))
+        with open(os.path.join(ROOT, "LICENSE"), encoding="utf-8") as f:
+            texte = f.read()
+        self.assertTrue(texte.startswith("MIT License\n\nCopyright (c) 2026 kaysba\n"))
+        self.assertNotIn("@", texte)
+
+    def test_chaque_composant_de_l_exe_a_sa_licence(self):
+        with open(os.path.join(ROOT, "LICENCES-TIERCES.txt"), encoding="utf-8") as f:
+            texte = f.read()
+        for attendu in ("PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2", "HACL*", "OpenSSL", "Apache License", "libffi", "zlib",
+                        "expat", "libmpdec", "bzip2", "liblzma", "Zstandard", "Microsoft Distributable Code",
+                        "PyInstaller", "Bootloader Exception", "certifi", "https://github.com/certifi/python-certifi",
+                        "Mozilla Public License Version 2.0"):
+            self.assertIn(attendu, texte)
 
 
 # ── 1. Rien de secret dans le dépôt ──────────────────────────
