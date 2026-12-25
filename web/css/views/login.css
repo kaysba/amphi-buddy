@@ -21,4 +21,7 @@
   .login.panel { padding-top: var(--s8); }
   .login .brand { display: flex; }
 }
+/* connexion qui traîne : aussi dans l'assistant */
+.login .attente, .wizard .attente { margin: var(--s3) 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.login .attente:empty, .wizard .attente:empty { margin: 0; }
 .login .linkish { padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-sm); cursor: pointer; }

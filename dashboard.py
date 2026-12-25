@@ -38,7 +38,6 @@ import traceback
 import urllib.parse
 import urllib.request
 import webbrowser
-from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if sys.version_info < (3, 8):
@@ -181,6 +180,9 @@ def forget_unless_remembered():
             delete_secret(name)
 
 
+DECONNEXIONS = [0]      # une connexion encore en cours quand on se déconnecte ne doit rien retenir
+
+
 def api_login(payload):
     """Connexion. Au premier lancement, l'assistant envoie aussi l'établissement choisi : il sert pour cette
     tentative, et n'est enregistré que si la connexion réussit (un échec ne laisse rien sur le disque)."""
@@ -221,41 +223,29 @@ def _login(payload):
     moodle.set_credentials(login, pw)
     if pw:
         delete_secret("moodle_token.json")
-    found = {}
-
-    def moodle_login():
+    deconnexions = DECONNEXIONS[0]
+    if pw:
+        notes.forget()      # la session d'avant ; les nouveaux identifiants ne sont retenus que si Moodle accepte
+    try:
         moodle.token()
         site = moodle.site()
-        found["prenom"] = str(site.get("firstname") or "").strip()
-        found["mail"] = moodle.profile_mail()
-
-    # Moodle et Notes se connectent en parallèle ; un échec de Notes ne bloque pas la connexion
-    # (il apparaît comme erreur de la source « Notes » dans la barre latérale).
-    pool = ThreadPoolExecutor(max_workers=1)
-    notes_job = pool.submit(notes.login, login, pw) if pw else None
-    ok = False
-    try:
-        moodle_login()
-        ok = True
-    except OSError as e:
+        prenom = str(site.get("firstname") or "").strip()
+        mail = moodle.profile_mail()
+        if DECONNEXIONS[0] != deconnexions:
+            delete_secret("moodle_token.json")
+            raise SourceError("Tu t'es déconnecté pendant la connexion.")
+    except (OSError, SourceError) as e:
         moodle.set_credentials("", "")
-        raise SourceError(f"Moodle injoignable : {e}")
-    except SourceError:
-        moodle.set_credentials("", "")
+        notes.forget()
+        sso_session.jar.clear()
+        if isinstance(e, OSError):
+            raise SourceError(f"Moodle injoignable : {e}")
         raise
-    finally:
-        if notes_job:
-            try:
-                notes_job.result()
-            except Exception as e:  # noqa: BLE001
-                LOG.warning("[notes] connexion impossible : %s", e)
-        pool.shutdown()
-        if not ok:
-            notes.forget()
-            sso_session.jar.clear()
+    if pw:      # les notes n'ouvrent leur session qu'à la première demande : leur panne ne retarde pas la connexion
+        notes.retenir(login, pw)
     moodle.password = ""          # plus nécessaire en mémoire une fois le jeton obtenu
-    SESSION.update(ok=True, login=login, prenom=found["prenom"] or opt("PRENOM"),
-                   mail=found["mail"] or etablissements.adresse_mail(profil, login))
+    SESSION.update(ok=True, login=login, prenom=prenom or opt("PRENOM"),
+                   mail=mail or etablissements.adresse_mail(profil, login))
     if remember:
         save_secret(REMEMBER_FILE, {"login": login, "prenom": SESSION["prenom"], "mail": SESSION["mail"]})
     else:
@@ -269,6 +259,7 @@ def _login(payload):
 
 def api_logout():
     """Ferme la session. Les réglages (settings.json : lien ADE, couleurs…) restent."""
+    DECONNEXIONS[0] += 1
     SESSION.update(ok=False, login="", prenom="", mail="")
     moodle.set_credentials("", "")
     outlook.oublier_demandes()
@@ -846,8 +837,39 @@ POST_ORIGINE_ET_SESSION = ("/api/reviser", "/api/reviser/ouvrir", "/api/notebook
                            "/api/notebook/envoyer", "/api/notebook/annuler", "/api/notebook/oublier", "/api/notebook/auto")
 
 
+class NavigateurParti(BaseException):
+    """Le navigateur a coupé pendant qu'on lui répondait. BaseException : les « except Exception » des routes ne la
+    prennent ni pour une panne (journal) ni pour une erreur à lui renvoyer."""
+
+
+class VersNavigateur:
+    """Le flux de réponse : seules ses coupures à lui deviennent NavigateurParti, pas celles de Moodle ou des notes."""
+
+    def __init__(self, flux):
+        self._flux = flux
+
+    def write(self, octets):
+        try:
+            return self._flux.write(octets)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError) as e:
+            raise NavigateurParti() from e
+
+    def __getattr__(self, nom):
+        return getattr(self._flux, nom)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "amphi-buddy"
+
+    def setup(self):
+        super().setup()
+        self.wfile = VersNavigateur(self.wfile)
+
+    def handle(self):
+        try:
+            super().handle()
+        except NavigateurParti:
+            self.close_connection = True
 
     def log_message(self, fmt, *args):
         if "--verbose" in sys.argv:

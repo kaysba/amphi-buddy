@@ -3,6 +3,7 @@
 Rien n'est écrit sur le disque : ni notes, ni mot de passe. Le mot de passe reste en mémoire
 pour reconnecter la passerelle quand sa session expire."""
 import json
+import threading
 import urllib.parse
 
 from .common import (ERREURS_RESEAU, Session, ServiceIndisponible, SourceError, parse_html, raison_reseau,
@@ -26,6 +27,10 @@ class Notes:
         self._semestres = None      # [{id, nom, actuel}], en mémoire seulement
         self._reussies = set()      # requêtes auxquelles ScoDoc a déjà répondu pendant cette session
         self._message = ""          # message « relevé non publié » de la passerelle
+        self._verrou = threading.Lock()   # une seule ouverture de session à la fois
+        self._essais = 0            # ouvertures tentées, et l'échec de la dernière
+        self._echec = None
+        self._epoque = 0            # change à chaque déconnexion
 
     @property
     def base(self):
@@ -42,7 +47,41 @@ class Notes:
     def _host(self):
         return urllib.parse.urlsplit(self.base).hostname or ""
 
+    def retenir(self, login, password):
+        """Garde les identifiants sans rien contacter : la session s'ouvrira à la première demande."""
+        self._login, self._password, self._echec = login, password, None
+
     def login(self, login=None, password=None):
+        epoque = self._epoque
+        with self._verrou:
+            if epoque != self._epoque:     # déconnexion pendant l'attente du verrou
+                raise SourceError(LOGIN_REQUIRED)
+            self._ouvrir(login, password)
+
+    def _rouvrir(self, vu):
+        """Rouvre la session, sauf si une autre demande l'a tenté depuis `vu` : on reprend alors son résultat."""
+        with self._verrou:
+            if self._essais == vu:
+                self._ouvrir()
+            elif self._echec:
+                raise self._echec
+
+    def _ouvrir(self, login=None, password=None):
+        epoque, session = self._epoque, self.session
+        self._echec = None
+        try:
+            self._connecter(epoque, login, password)
+        except Exception as e:
+            if epoque == self._epoque:     # sa trace retient le mot de passe : rien après une déconnexion
+                self._echec = e
+            raise
+        finally:
+            if epoque == self._epoque:
+                self._essais += 1
+            else:
+                session.jar.clear()        # les cookies arrivés après la déconnexion ne restent pas
+
+    def _connecter(self, epoque, login, password):
         """login est retenu en mémoire avec le mot de passe, pour rouvrir la session quand elle expire."""
         login = login or self._login
         self._login = login
@@ -57,8 +96,11 @@ class Notes:
                                lambda u: (urllib.parse.urlsplit(u).hostname or "") == host,
                                refused=refus_connexion(), service=SERVICE)
         except Refus:
-            self._password = ""        # refusé : on ne le renvoie pas à chaque actualisation
+            if epoque == self._epoque:
+                self._password = ""    # refusé : on ne le renvoie pas à chaque actualisation
             raise
+        if epoque != self._epoque:
+            raise SourceError(LOGIN_REQUIRED)
         if (urllib.parse.urlsplit(url).hostname or "") != host:
             raise ServiceIndisponible(CAS, "page inattendue")       # arrêtés au CAS sans avoir rien envoyé
         # Comme le fait la page officielle : on vérifie que la passerelle nous reconnaît.
@@ -69,6 +111,8 @@ class Notes:
             raise SourceError(str(auth["erreur"]))
 
     def forget(self):
+        self._epoque += 1
+        self._echec = None
         self._password = ""
         self._semestres = None
         self._reussies = set()
@@ -134,11 +178,12 @@ class Notes:
     def _get(self, query, _retry=True):
         if not (self._password or self._has_cookie()):
             raise SourceError(LOGIN_REQUIRED)         # rien à tenter : on demandera le mot de passe
+        vu = self._essais
         data = self._fetch(query)
         if data is None:                              # session expirée (jamais une panne : elle lève avant)
             if not _retry:
                 raise SourceError("La session de la passerelle de notes a expiré et la reconnexion a échoué.")
-            self.login()                              # LOGIN_REQUIRED s'il n'y a plus de mot de passe
+            self._rouvrir(vu)                         # LOGIN_REQUIRED s'il n'y a plus de mot de passe
             return self._get(query, _retry=False)
         if "erreur" in data:
             message = str(data["erreur"])
@@ -169,6 +214,7 @@ class Notes:
             raise SourceError(LOGIN_REQUIRED)
         query = urllib.parse.urlencode({"sem_id": semestre_id, "type": opt("NOTES_PDF_TYPE")})
         for attempt in (0, 1):
+            vu = self._essais
             status, url, body = self._appeler(f"services/bulletin_PDF.php?{query}")
             if body.startswith(b"%PDF"):
                 return body
@@ -177,7 +223,7 @@ class Notes:
             # Page HTML douteuse : data.php dit si la session est vraiment finie.
             if attempt == 0 and (self._session_finie(url, body)
                                  or (page and self._fetch(self._query("donnéesAuthentification")) is None)):
-                self.login()
+                self._rouvrir(vu)
                 continue
             if head and (not page or status in (401, 403)):
                 raise SourceError("La passerelle a refusé le PDF : " + head[:200])
