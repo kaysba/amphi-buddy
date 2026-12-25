@@ -16,7 +16,7 @@ export function accountFields(me) {
     <p class="remember-hint">Décoche sur un ordinateur partagé.</p>`;
 }
 
-// Connexion Moodle + Notes. onOk est appelé une fois connecté (après relecture de /api/me).
+// Connexion à Moodle (les notes ouvrent leur session plus tard). onOk est appelé une fois connecté (après relecture de /api/me).
 // extra() ajoute des champs à l'envoi : l'assistant y met l'établissement choisi.
 export function bindAccount(form, label, onOk, extra = () => ({})) {
   const btn = $("button[type=submit]", form), msg = $(".msg", form);
@@ -25,6 +25,8 @@ export function bindAccount(form, label, onOk, extra = () => ({})) {
     btn.disabled = true;
     btn.textContent = "Connexion à Moodle…";
     msg.textContent = "";
+    const attente = $(".attente", form);
+    const lent = setTimeout(() => { attente.textContent = "L'université met du temps à répondre. Ne recharge pas la page."; }, 8000);
     try {
       await postJSON("/api/login", { login: form.login.value, password: form.password.value, remember: form.remember.checked, ...extra() });
       form.password.value = "";
@@ -35,6 +37,9 @@ export function bindAccount(form, label, onOk, extra = () => ({})) {
       btn.disabled = false;
       btn.textContent = label;
       form.password.focus();
+    } finally {
+      clearTimeout(lent);
+      attente.textContent = "";
     }
   });
 }
@@ -50,6 +55,7 @@ export function showLogin(message) {
     <div class="msg" role="alert">${esc(message || "")}</div>
     ${accountFields(state.me)}
     <button class="btn primary" type="submit">Se connecter</button>
+    <p class="attente" role="status"></p>
     <p class="note">${PW_NOTE} Après un redémarrage, les notes te redemanderont ton mot de passe.</p>
     <p class="note"><button class="linkish" type="button" id="quit">Quitter Amphi Buddy</button></p>
   </form>`;

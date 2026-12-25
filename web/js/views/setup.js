@@ -93,6 +93,7 @@ export async function showSetup() {
       ${accountFields(me)}
       <p class="hint">Ton prénom et ton adresse mail sont lus dans ton profil Moodle : rien d'autre à remplir.</p>
       <div class="wiz-foot"><span></span><button class="btn primary" type="submit">Continuer</button></div>
+      <p class="attente" role="status"></p>
       <p class="note">${PW_NOTE}</p>
     </form>`);
     const f = $("#login");
